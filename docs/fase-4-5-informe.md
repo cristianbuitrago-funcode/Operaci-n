@@ -69,11 +69,12 @@ Ocho imágenes públicas de la versión de escritorio, no de la móvil:
 
 | Prueba | Resultado |
 |---|---|
-| Cuenta PRACTICE | 62 velas cerradas leídas y zona del 38,2 % identificada. Comprobada a mano: retroceso aproximado del 39,7 % |
-| Cuenta REAL | Reconocida y leída sin bloqueo. El caso terminó antes de calcular la zona; **repetición en curso** |
-| Salir de la app | Se detuvo las 3 veces, en 0,8, 1,1 y 3,2 segundos. **Dos superan el objetivo de 1 segundo**; hay que medirlo en tu teléfono |
-| Pantalla protegida | No inventó datos, pero el aviso era incorrecto. Corregido y probado de forma automática; **repetición en emulador en curso** |
-| Cierre con la × | **En curso** |
+| Cuenta PRACTICE | 62 velas cerradas y zona del 38,2 % identificada. El cálculo a mano con el precio en curso da un 39,7 %, coherente con esa zona |
+| Cuenta REAL | Mismo resultado: 62 velas, tendencia alcista y retroceso del 38,2 %. No bloquea |
+| Cuenta sin leer | Muestra «Desconocida» |
+| Salir de la app | Se detuvo las 4 veces: 0,8, 1,1, 1,1 y 3,2 segundos. **Tres superan el objetivo de 1 segundo**; hay que medirlo en tu teléfono |
+| Pantalla protegida | Avisa de que la imagen llega negra y no inventa datos |
+| Cierre con la × | Se detiene y libera la captura |
 
 El emulador no tiene aceleración y es muy lento: leer los textos tarda entre 27 y 55 segundos. Ese tiempo **no representa** el de un teléfono.
 
@@ -101,6 +102,17 @@ El emulador no tiene aceleración y es muy lento: leer los textos tarda entre 27
 2. Validar la lectura con capturas reales de la app móvil, en PRACTICE y en REAL.
 3. Ajustar los rótulos y colores que no coincidan.
 4. Con lo anterior superado, fases 6 y 7.
+
+## Prueba en tu teléfono
+
+El APK va firmado con una firma de depuración: es solo para esta prueba. Al terminar, puedes desinstalarlo.
+
+1. Instala el APK. Android pedirá permitir apps de origen desconocido.
+2. Activa los dos primeros permisos en la app. Si «Saber si IQ Option está delante» aparece bloqueado, abre Ajustes > Aplicaciones > Fibo Analyzer > menú ⋮ > «Permitir ajustes restringidos».
+3. Pulsa «Iniciar análisis», elige «Una sola app» y luego IQ Option.
+4. Abre un gráfico de **velas** con al menos 50 visibles y espera un minuto.
+5. Sal a la pantalla de inicio y vuelve a Fibo Analyzer.
+6. Haz una captura de «Prueba de compatibilidad» y otra de «Estado».
 
 ## Archivos
 
