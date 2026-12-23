@@ -37,6 +37,7 @@ object Dictamen {
         return when {
             e.fase == Fase.DETENIDO || e.fase == Fase.VERIFICANDO -> e.motivo
             l != null && l.rechazos.isNotEmpty() -> l.rechazos.first().texto
+            l?.vencimiento?.admitido == false -> "Vencimiento de ${l.vencimiento!!.etiqueta}: no está entre los seis acordados"
             a == null -> e.motivo
             a.bloqueos.isNotEmpty() -> a.bloqueos.first().texto + if (a.velasUsadas < 50) " (${a.velasUsadas} de 50)" else ""
             a.zonaUtilizable -> "${a.zona!!.texto}. Confirmaciones aún no disponibles"

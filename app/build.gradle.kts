@@ -11,8 +11,8 @@ android {
         applicationId = "com.fiboanalyzer.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1-fases-4-5"
+        versionCode = 2
+        versionName = "0.2-fases-4-5"
         // -Pmovil: deja solo los procesadores de teléfonos reales y reduce el tamaño del APK.
         if (project.hasProperty("movil")) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

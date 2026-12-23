@@ -13,6 +13,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.fiboanalyzer.vision.Cuenta
+import com.fiboanalyzer.vision.Origen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -90,8 +91,9 @@ object Detalles {
         add("Cuenta" to (l?.cuenta?.texto ?: "Desconocida"))
         add("Activo" to (l?.activo?.toString() ?: "—"))
         add("Velas de" to (l?.temporalidad?.etiqueta ?: "—"))
-        add("Vence" to (l?.vencimiento?.let { "${it.etiqueta} · SIN VALIDAR" } ?: "—"))
-        add("Velas leídas" to "${e.velasAcumuladas}")
+        add("Vence" to (l?.vencimiento?.let { "${it.etiqueta}${if (it.origen == Origen.USUARIO) " (puesto por ti)" else ""} · ${if (it.admitido) "SIN VALIDAR" else "NO ADMITIDO"}" } ?: "—"))
+        add("Velas leídas" to "${maxOf(e.velasAcumuladas, l?.cerradas?.size ?: 0)} de 50")
+        if (l != null && l.rechazos.size > 1) add("También" to l.rechazos.drop(1).joinToString("; ") { it.texto })
         add("Tendencia" to (a?.estructura?.tendencia?.name?.lowercase() ?: "—"))
         add("Retroceso" to (a?.profundidadCierre?.let { "%.1f %%".format(it * 100) } ?: "—"))
     }

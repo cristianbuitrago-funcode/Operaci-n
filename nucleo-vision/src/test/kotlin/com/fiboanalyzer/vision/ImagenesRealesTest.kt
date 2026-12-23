@@ -11,6 +11,31 @@ import javax.imageio.ImageIO
  * Dibuja la lectura sobre cada imagen en build/lecturas para revisarla a simple vista.
  */
 class ImagenesRealesTest {
+    /** Textos transcritos a mano de la captura móvil (2000 px de ancho) y escalados a la imagen original. */
+    private fun textosMovil(real: Boolean, y: Int, precio: String): List<Texto> {
+        fun t(v: String, cx: Int, cy: Int, an: Int, al: Int = 20) = Texto(v, Rect(((cx - an / 2) * 1.196).toInt(), ((cy - al / 2) * 1.196).toInt(), ((cx + an / 2) * 1.196).toInt(), ((cy + al / 2) * 1.196).toInt()))
+        return listOf(t("OpenAI (...", 331, 41, 115, 26), t("Blitz", 293, 70, 39), t("OTC", 230, 70, 34), t(if (real) "CUENTA REAL" else "CUENTA DE PRÁCTICA", 1570, 74, 120),
+            t("VENCIM.", 1798, 155, 84), t("30 seg", 1925, 155, 77, 24), t("INVERS.", 1795, 232, 78), t("COL$ 2,000", 1912, 232, 103), t("BENEFICIO", 1804, 370, 97), t("85%", 1922, 385, 85, 40),
+            t("78%", 138, 141, 38), t("148.5", 1691, 135, 48), t("148.0", 1691, 326, 48), t("147.5", 1691, 517, 48), t("147.0", 1691, 708, 48), t(precio, 1656, y, 120, 24),
+            t("Mín. 146.956625", 947, 758, 146), t("00:05", 1427, 606, 48), t("17:45", 213, 829, 48), t("18:00", 860, 829, 48), t("18:15", 1507, 829, 48),
+            t("1m", 505, 876, 30), t("1M", 616, 876, 26), t("1D", 786, 876, 24), t("3H", 956, 876, 24), t("1H", 1126, 876, 24), t("38m", 1296, 876, 38), t("15m", 1466, 876, 38), t("5m", 1636, 876, 28),
+            t("23 Dec 18:11:56", 1860, 876, 157), t("CALL", 1876, 535, 100, 34), t("PUT", 1876, 724, 76, 34))
+    }
+
+    @Test fun `capturas del movil del usuario`() {
+        val dir = System.getenv("FIBO_IMAGENES")?.let(::File)
+        for ((nombre, real, y, precio) in listOf(listOf("5160bd6a-image.png", true, 606, "147.299915"), listOf("e499ba07-image.png", false, 584, "147.355915"))) {
+            val f = File(dir ?: return, nombre as String); assumeTrue(f.exists())
+            val b = ImageIO.read(f)
+            val l = LectorGrafico.leer(Imagen(b.width, b.height, b.getRGB(0, 0, b.width, b.height, null, 0, b.width)), textosMovil(real as Boolean, y as Int, precio as String), 65_516, DatosUsuario(vencimientoSeg = 60))
+            org.junit.Assert.assertTrue("${l.rechazos}", l.valida)
+            org.junit.Assert.assertEquals(listOf(if (real) Cuenta.REAL else Cuenta.PRACTICE, Activo("OPENAI", true), 60, 30, 85), listOf(l.cuenta, l.activo, l.temporalidad!!.segundos, l.vencimiento!!.segundos, l.pagoPorcentaje))
+            // Comprobación independiente: IQ Option escribe el mínimo visible.
+            org.junit.Assert.assertEquals(146.956625, l.cerradas.minOf { it.minimo }, 0.006)
+            println("MOVIL ${l.rechazos} ${l.cuenta} ${l.activo} ${l.tipo} ${l.temporalidad} ${l.vencimiento} pago=${l.pagoPorcentaje} n=${l.cerradas.size} minimo=${l.cerradas.minOfOrNull { it.minimo }} precio=${l.precioActual} ultima=${l.cerradas.lastOrNull()}")
+        }
+    }
+
     @Test fun `dibujar lectura sobre imagenes reales`() {
         val dir = System.getenv("FIBO_IMAGENES")?.let(::File)
         assumeTrue("Sin FIBO_IMAGENES", dir?.isDirectory == true)

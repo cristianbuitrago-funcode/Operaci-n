@@ -28,14 +28,14 @@ object LectorTextos {
     private val PAR = Regex("""\b([A-Z]{3,4})\s?/\s?([A-Z]{3,4})\b(.*)""")
     private val OTROS = listOf("CRUDE OIL BRENT", "CRUDE OIL WTI", "GOLD", "SILVER", "NATURAL GAS", "PLATINUM", "APPLE", "AMAZON",
         "GOOGLE", "MICROSOFT", "TESLA", "META", "NETFLIX", "NVIDIA", "ALIBABA GROUP", "INTEL", "COCA-COLA", "MCDONALD'S", "NIKE",
-        "BITCOIN", "ETHEREUM", "TRUMP COIN", "MELANIA COIN", "US 100", "US 500", "US 30", "GERMANY 40", "UK 100", "JAPAN 225", "USOUSD", "UKOUSD")
+        "OPENAI", "BITCOIN", "ETHEREUM", "TRUMP COIN", "MELANIA COIN", "US 100", "US 500", "US 30", "GERMANY 40", "UK 100", "JAPAN 225", "USOUSD", "UKOUSD")
 
     /**
      * Con varias pestañas abiertas se necesita uno que destaque: el que aparece más veces (pestaña y gráfico).
      * Un nombre cortado ("Crude Oi…") solo vale si corresponde a un único activo conocido.
      */
     fun activo(textos: List<Texto>): Activo? {
-        val vistos = textos.mapNotNull { unActivo(plano(it.valor)) }
+        val vistos = textos.mapNotNull { unActivo(plano(it.valor)) }.ifEmpty { dePestana(textos) }
         val porVeces = vistos.groupingBy { it.nombre }.eachCount()
         val max = porVeces.values.maxOrNull() ?: return null
         val nombre = porVeces.filterValues { it == max }.keys.singleOrNull() ?: return null
@@ -44,16 +44,33 @@ object LectorTextos {
         return Activo(nombre, iguales.any { it.otc })
     }
 
+    private val TIPOS = setOf("BINARY", "BINARIA", "BINARIAS", "DIGITAL", "DIGITALES", "BLITZ", "TURBO")
+
+    /** Activo que no está en la lista: el nombre va justo encima del tipo de opción. Un nombre cortado sin paréntesis no se adivina. */
+    private fun dePestana(textos: List<Texto>): List<Activo> = textos.filter { plano(it.valor) in TIPOS }.mapNotNull { tipo ->
+        val t = textos.filter { abs(it.caja.x0 - tipo.caja.x0) <= tipo.caja.alto && tipo.caja.cy - it.caja.cy in 0.5 * tipo.caja.alto..3.0 * tipo.caja.alto }
+            .singleOrNull()?.let { plano(it.valor) } ?: return@mapNotNull null
+        val base = t.substringBefore("(").trim()
+        if ('(' !in t && ('…' in t || ".." in t)) return@mapNotNull null
+        if (base.length < 3 || !base.first().isLetter() || base.any { !it.isLetterOrDigit() && it !in " .&'-/" }) return@mapNotNull null
+        Activo(base, OTC.containsMatchIn(t))
+    }
+
+    // IQ Option solo usa el paréntesis del nombre para "(OTC)": cortado, "(…" significa lo mismo.
+    private val OTC = Regex("""\(\s?([O0](TC|T|\.|…|$)|\.|…|$)|\bOTC\b""")
+    /** El lector confunde I, L y 1, y también O y 0. */
+    private fun clave(s: String) = s.replace(Regex("[L1|]"), "I").replace('0', 'O')
+
     private fun unActivo(t: String): Activo? {
-        val otc = Regex("""\(\s?[O0](TC|T|\.\.|…|$)|\bOTC\b""").containsMatchIn(t)
+        val otc = OTC.containsMatchIn(t)
         PAR.find(t)?.let { m ->
             val (a, b) = m.destructured
             if (a in DIVISAS && b in DIVISAS && a != b) return Activo("$a/$b", otc)
         }
-        val cortado = t.contains("…") || t.contains("..")
+        val cortado = '(' !in t && (t.contains("…") || t.contains(".."))
         val base = t.substringBefore("(").substringBefore("…").substringBefore("..").trim()
         if (base.length < 4) return null
-        val c = if (cortado) OTROS.filter { it.startsWith(base) } else OTROS.filter { it == base }
+        val c = if (cortado) OTROS.filter { clave(it).startsWith(clave(base)) } else OTROS.filter { clave(it) == clave(base) }
         return c.singleOrNull()?.let { Activo(it, otc) }
     }
 
@@ -70,9 +87,15 @@ object LectorTextos {
         return vistos.singleOrNull() ?: TipoOpcion.DESCONOCIDO
     }
 
-    fun pago(textos: List<Texto>): Int? = textos
-        .mapNotNull { Regex("""^\+\s?(\d{2,3})\s?%$""").find(it.valor.trim())?.groupValues?.get(1)?.toInt() }
-        .filter { it in 10..100 }.distinct().singleOrNull()
+    /** "+85%", o un porcentaje a la derecha de "BENEFICIO". Los demás (sentimiento "78%") no son el pago. */
+    fun pago(textos: List<Texto>): Int? {
+        val rotulo = textos.singleOrNull { Regex("^(BENEFICIO|PROFIT)$").matches(plano(it.valor)) }?.caja
+        return textos.mapNotNull { t ->
+            val m = Regex("""^(\+?)\s?(\d{2,3})\s?%$""").find(t.valor.trim()) ?: return@mapNotNull null
+            val junto = rotulo != null && t.caja.x0 >= rotulo.x1 - rotulo.alto && abs(t.caja.cy - rotulo.cy) < 3 * rotulo.alto
+            m.groupValues[2].toInt().takeIf { m.groupValues[1] == "+" || junto }
+        }.filter { it in 10..100 }.distinct().singleOrNull()
+    }
 
     // --- Escala de precio ---------------------------------------------------------------------
 
@@ -115,6 +138,7 @@ object LectorTextos {
         // Tres valores distintos y separados: dos etiquetas casi juntas no sirven como comprobación.
         if (mejor.map { it.v }.distinct().size < 3 || mejor.maxOf { it.y } - mejor.minOf { it.y } < 40) return null
         val recta = Recta.ajustar(mejor.map { it.y }, mejor.map { it.v }) ?: return null
+        sobreLaLinea(textos, puntos.filter { it.eje }.map { it.y to it.v }, recta)?.let { return it }
         // El precio actual lleva más decimales que el eje.
         val decimales = { x: P -> x.v.toBigDecimal().stripTrailingZeros().scale() }
         val actual = mejor.filter { it.eje }.let { e ->
@@ -122,6 +146,21 @@ object LectorTextos {
             e.filter { decimales(it) == m }.singleOrNull()?.takeIf { x -> e.count { decimales(it) < m } >= 1 || e.size == 1 }
         }
         return Escala(recta, mejor.size, actual?.v, actual?.y)
+    }
+
+    /**
+     * En el móvil, cada número del eje va ENCIMA de su línea, pero la etiqueta del precio actual va centrada en la suya.
+     * Si las etiquetas del eje concuerdan entre sí y el precio actual cae algo más abajo, manda este último.
+     */
+    private fun sobreLaLinea(textos: List<Texto>, eje: List<Pair<Double, Double>>, recta: Recta): Escala? {
+        fun decimales(v: Double) = v.toBigDecimal().stripTrailingZeros().scale()
+        val fino = eje.maxByOrNull { decimales(it.second) } ?: return null
+        val resto = eje.filter { it !== fino && decimales(it.second) < decimales(fino.second) }
+        val alto = textos.filter { abs(it.caja.cy - fino.first) < 1 }.maxOfOrNull { it.caja.alto } ?: return null
+        val alineadas = resto.filter { abs((it.second - recta.origen) / recta.pendiente - it.first) <= 3 }
+        val salto = fino.first - (fino.second - recta.origen) / recta.pendiente
+        if (alineadas.size < 3 || salto < 0.25 * alto || salto > 1.3 * alto) return null
+        return Escala(Recta(recta.pendiente, recta.origen - recta.pendiente * salto), alineadas.size + 1, fino.second, fino.first)
     }
 
     // --- Temporalidad -------------------------------------------------------------------------
@@ -147,7 +186,8 @@ object LectorTextos {
     }
 
     /** Todos los rótulos tipo "5s", "1m": puede haber dos (temporalidad y rango visible), por eso es un conjunto. */
-    fun rotulosDuracion(textos: List<Texto>): Set<Int> = textos.mapNotNull { t ->
+    fun rotulosDuracion(textos: List<Texto>): Set<Int> = textos.filterNot { Regex("""^\d{1,2}\s?M$""").matches(it.valor.trim()) } // "1M" = un mes.
+        .mapNotNull { t ->
         Regex("""^(\d{1,2})\s?(S|SEC|SEG|M|MIN|H|D)$""").find(plano(t.valor))?.let { m ->
             m.groupValues[1].toInt() * when (m.groupValues[2][0]) { 'S' -> 1; 'M' -> 60; 'H' -> 3600; else -> 86400 }
         }
@@ -156,9 +196,13 @@ object LectorTextos {
     // --- Vencimiento --------------------------------------------------------------------------
 
     /** `ahoraSeg`: segundos desde medianoche en el teléfono. */
+    private val VENCE = Regex("""^(EXPIRATION|EXPIRACION|VENCIMIENTO|VENCIM|EXPIRA|CADUCIDAD)( TIME)?\b""")
+
+    /** Si el rótulo se ve, lo indicado a mano no vale: podría contradecir a la pantalla. */
+    fun hayRotuloVencimiento(textos: List<Texto>) = textos.any { VENCE.containsMatchIn(plano(it.valor)) }
+
     fun vencimiento(textos: List<Texto>, ahoraSeg: Int): Vencimiento? {
-        val rotulo = textos.filter { Regex("""^(EXPIRATION|EXPIRACION|VENCIMIENTO|EXPIRA|CADUCIDAD)( TIME)?\b""").containsMatchIn(plano(it.valor)) }
-            .singleOrNull() ?: return null
+        val rotulo = textos.filter { VENCE.containsMatchIn(plano(it.valor)) }.singleOrNull() ?: return null
         // El valor puede venir en la misma línea o justo debajo o al lado.
         val propios = listOf(rotulo.copy(valor = plano(rotulo.valor).replace(Regex("""^[A-Z ]+"""), "")))
         val cerca = textos.filter {

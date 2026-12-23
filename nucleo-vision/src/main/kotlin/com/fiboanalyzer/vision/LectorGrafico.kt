@@ -16,7 +16,7 @@ object LectorGrafico {
         val cuenta = LectorTextos.cuenta(textos) // Informativa: no bloquea en ningún caso.
         val activo = LectorTextos.activo(textos) ?: null.also { rechazos += Rechazo.SIN_ACTIVO }
         val vence = LectorTextos.vencimiento(textos, ahoraSeg)
-            ?: usuario.vencimientoSeg?.let { Vencimiento(LectorTextos.texto(it), it, Origen.USUARIO) }
+            ?: usuario.vencimientoSeg?.takeUnless { LectorTextos.hayRotuloVencimiento(textos) }?.let { Vencimiento(LectorTextos.texto(it), it, Origen.USUARIO) }
             ?: null.also { rechazos += Rechazo.SIN_VENCIMIENTO }
         val base = LecturaGrafico(rechazos, cuenta, activo, LectorTextos.tipo(textos), vencimiento = vence, pagoPorcentaje = LectorTextos.pago(textos))
 

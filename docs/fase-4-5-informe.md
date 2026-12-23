@@ -1,6 +1,6 @@
 # Fibo Analyzer: informe de las fases 4 y 5
 
-Versión de prueba 0.1. **No emite SUBIR ni BAJAR**: siempre muestra NO OPERAR y el motivo. Las confirmaciones y el motor de decisión son las fases 6 y 7.
+Versión de prueba 0.2. **No emite SUBIR ni BAJAR**: siempre muestra NO OPERAR y el motivo. Las confirmaciones y el motor de decisión son las fases 6 y 7.
 
 ## Estado
 
@@ -42,14 +42,14 @@ Versión de prueba 0.1. **No emite SUBIR ni BAJAR**: siempre muestra NO OPERAR y
 
 ## Pruebas y resultados
 
-### Automáticas: 43 pruebas, 42 correctas y 1 omitida
+### Automáticas: 48 pruebas, 46 correctas y 2 omitidas
 
-La omitida necesita imágenes externas; se ejecutó aparte.
+Las omitidas necesitan imágenes externas; se ejecutaron aparte.
 
 | Prueba | Resultado |
 |---|---|
 | Motor Fibonacci | 19 de 19 |
-| Visión | 15 de 15 |
+| Visión | 19 de 19 |
 | Imagen → Fibonacci | 197 gráficos: 0 impulsos distintos, 3 zonas distintas, 0,09 puntos de diferencia máxima en el retroceso |
 | Primer plano y detención | 7 de 7 |
 | Precisión en 300 gráficos generados | 13.163 velas: 0 direcciones erróneas y 1 a más de 1,5 píxeles (1,56). 34 gráficos rechazados y 14 leídos solo en parte |
@@ -85,12 +85,24 @@ El emulador no tiene aceleración y es muy lento: leer los textos tarda entre 27
 - Una pantalla protegida se anunciaba como «Activo no identificado». Ahora avisa de que la captura llega negra.
 - La app podía leer su propio rótulo de cuenta y confirmarse a sí misma. Ahora descarta su propia ventana.
 
+## Primera prueba en el teléfono del usuario (versión 0.1)
+
+**Comprobado:** IQ Option permite la captura y la app reconoció la cuenta en REAL y en PRACTICE.
+
+**Fallos encontrados, corregidos en la 0.2:**
+
+- Mostraba el vencimiento puesto a mano (1:00) aunque la pantalla decía «30 seg». Ahora, si el rótulo se ve, manda la pantalla.
+- No reconocía OpenAI. Se añadió, y también se aceptan activos nuevos por su posición en la pestaña.
+- La cuenta atrás y las líneas verticales se tomaban por velas ilegibles y se rechazaba el gráfico.
+- En el móvil, los números del eje van encima de su línea. Sin corregirlo, los precios salían desplazados.
+- Un vencimiento fuera de los seis acordados se avisa como «no admitido».
+
+**Resultado con esas dos capturas:** 18 y 19 velas leídas con la dirección correcta. El mínimo calculado difiere menos de 0,006 del que escribe IQ Option. Los textos se transcribieron a mano: **la lectura automática de textos con la 0.2 falta probarla en el teléfono**. Las capturas no se guardan en el repositorio.
+
 ## Limitaciones
 
 | Limitación | Alternativa |
 |---|---|
-| No sé si IQ Option permite capturar su pantalla en tu teléfono | Se comprueba en P0. Si sale negra, no intentaré saltarme el bloqueo y lo revisamos |
-| No he visto la app móvil con cuenta de práctica; el texto del rótulo es una suposición | Mostrará «Desconocida» hasta ajustarlo con tus capturas |
 | El motor necesita 50 velas cerradas | Alejar el zoom o dejar que se acumulen |
 | El semáforo puede tapar el gráfico en pantalla completa | Usar «Una sola app» o moverlo |
 | La captura de «Una sola app» no estaba disponible en el emulador | Se prueba en tu teléfono con Android 14 o superior |

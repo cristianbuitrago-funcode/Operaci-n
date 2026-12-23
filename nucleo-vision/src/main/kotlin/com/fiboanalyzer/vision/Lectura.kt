@@ -7,7 +7,11 @@ enum class Cuenta(val texto: String) { PRACTICE("PRACTICE (demo)"), REAL("REAL")
 enum class TipoOpcion { BINARIA, DIGITAL, BLITZ, TURBO, DESCONOCIDO }
 
 /** Vencimiento tal como se ve. Con hora fija, los segundos restantes bajan mientras se espera. */
-data class Vencimiento(val etiqueta: String, val segundos: Int, val origen: Origen)
+data class Vencimiento(val etiqueta: String, val segundos: Int, val origen: Origen) {
+    /** Los seis vencimientos aprobados. Con hora fija ("11:28") se decidirá en el motor, según lo que falte. */
+    val admitido get() = etiqueta != LectorTextos.texto(segundos) || segundos in APROBADOS
+    companion object { val APROBADOS = setOf(60, 90, 180, 300, 600, 900) }
+}
 
 /** Temporalidad: duración de cada vela. Es un tipo distinto del vencimiento para no confundirlos. */
 data class Temporalidad(val segundos: Int, val origen: Origen) {
@@ -36,7 +40,7 @@ enum class Rechazo(val codigo: String, val texto: String) {
     SIN_ACTIVO("V03", "Activo no identificado"),
     SIN_TEMPORALIDAD("V03", "Temporalidad no identificada: indícala en la app"),
     TEMPORALIDAD_CONTRADICTORIA("V03", "La temporalidad no coincide con el eje de tiempo"),
-    SIN_VENCIMIENTO("V04", "Vencimiento no identificado: indícalo en la app"),
+    SIN_VENCIMIENTO("V04", "Vencimiento no identificado"),
     NO_ES_PRESENTE("V03", "La última vela no coincide con el precio actual"),
     POCA_PRECISION("V03", "Las velas se ven demasiado pequeñas"),
     SIN_CONSENSO("V05", "Confirmando la lectura en varias imágenes"),

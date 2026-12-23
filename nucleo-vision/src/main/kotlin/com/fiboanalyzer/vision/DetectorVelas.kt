@@ -214,12 +214,14 @@ object DetectorVelas {
             val cx = (velas.last().x + k * paso).roundToInt()
             if (cx + 4 >= m.z.x1) return@any false
             fun luz(x: Int, y: Int) = m.img[x, y].let { rojo(it) + verde(it) + azul(it) }
-            var racha = 0; var corta = false
+            var racha = 0; var cortas = 0
             for (y in y0..y1) {
-                val trazo = y < y1 && (cx - 1..cx + 1).maxOf { luz(it, y) } - maxOf(luz(cx - 4, y), luz(cx + 4, y)) > 60
-                if (trazo) racha++ else { if (racha > 0 && racha in CORTE..(y1 - y0) * 8 / 10) corta = true; racha = 0 }
+                // Fondo casi negro: es el recuadro de la cuenta atrás ("00:05"), no el gráfico.
+                val recuadro = y < y1 && minOf(luz(cx - 4, y), luz(cx + 4, y)) < 30
+                val trazo = y < y1 && !recuadro && (cx - 1..cx + 1).maxOf { luz(it, y) } - maxOf(luz(cx - 4, y), luz(cx + 4, y)) > 60
+                if (trazo) racha++ else { if (racha in CORTE..(y1 - y0) * 8 / 10) cortas++; racha = 0 }
             }
-            corta
+            cortas in 1..2 // Muchos trazos iguales son una línea vertical discontinua (cierre de compra).
         }
     }
 

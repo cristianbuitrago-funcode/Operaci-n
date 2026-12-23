@@ -137,6 +137,46 @@ class VisionTest {
         assertEquals(real + t("5 min", 350), TextosPropios.quitar(real + t("5 min", 350), zona))
     }
 
+    // --- Rótulos vistos en la app móvil en español ---
+
+    private fun en(v: String, x: Int, y: Int, ancho: Int = 60, alto: Int = 20) = Texto(v, Rect(x, y, x + ancho, y + alto))
+
+    @Test fun `lo indicado a mano no sustituye a un vencimiento visible`() {
+        assertEquals(30, LectorTextos.vencimiento(listOf(en("VENCIM.", 100, 100), en("30 seg", 230, 100)), 0)!!.segundos)
+        val e = Escena(Escena.serie(40, 3)).dibujar()
+        val manual = DatosUsuario(vencimientoSeg = 60)
+        val sin = e.textos().filterNot { LectorTextos.hayRotuloVencimiento(listOf(it)) || it.valor.contains("min") }
+        assertEquals(Origen.USUARIO, LectorGrafico.leer(e.imagen, sin, 36_000, manual).vencimiento?.origen)
+        val ilegible = LectorGrafico.leer(e.imagen, sin + en("VENCIM.", 5, 5) + en("3O sg", 80, 5), 36_000, manual)
+        assertNull(ilegible.vencimiento); assertTrue(Rechazo.SIN_VENCIMIENTO in ilegible.rechazos)
+        fun admitido(s: Int) = Vencimiento(LectorTextos.texto(s), s, Origen.PANTALLA).admitido
+        assertEquals(listOf(60, 90, 180, 300, 600, 900), listOf(5, 30, 60, 90, 120, 180, 300, 600, 900).filter(::admitido))
+    }
+
+    @Test fun `activo de la pestana aunque no este en la lista`() {
+        fun a(n: String, x: Int = 100) = LectorTextos.activo(listOf(en(n, x, 40, 120), en("Blitz", 100, 70, 40)))
+        assertEquals(Activo("OPENAI", true), a("OpenAI (..."))
+        assertEquals(Activo("OPENAI", true), a("OpenAl (…")) // El lector confunde la I con una l.
+        assertEquals(Activo("NUEVA EMPRESA", true), a("Nueva Empresa (OTC)"))
+        assertNull("cortado sin paréntesis", a("Nueva Emp…")); assertNull("lejos de la pestaña", a("Nueva Empresa", 400)); assertNull(a("71,720.00"))
+    }
+
+    @Test fun `pago junto a BENEFICIO, y 1M no es un minuto`() {
+        assertEquals(85, LectorTextos.pago(listOf(en("78%", 10, 100), en("BENEFICIO", 1000, 300, 90), en("85%", 1120, 310))))
+        assertNull(LectorTextos.pago(listOf(en("78%", 10, 100))))
+        assertEquals(setOf(300), LectorTextos.rotulosDuracion(listOf(en("1M", 0, 0), en("5m", 90, 0))))
+    }
+
+    @Test fun `numeros del eje encima de su linea`() {
+        // Línea de 100 en y=400, 1 unidad cada 100 px; los números van 14 px más arriba.
+        val velas = LecturaVelas(listOf(VelaPx(50.0, true, 210, 220, 380, 390)), 20.0, 12, false)
+        val eje = (0..3).map { en("${103 - it}.0", 300, 100 + 100 * it - 14 - 10) }
+        val s = LectorTextos.escala(eje + en("101.123456", 300, 288 - 10, 90), velas)!!
+        assertEquals(100.0, s.precio(400.0), 0.01); assertEquals(101.123456, s.precioActual!!, 0.0)
+        // Un número más lejano no puede desplazar la escala.
+        assertEquals(100.0, LectorTextos.escala(eje + en("101.123456", 300, 340, 90), velas)!!.precio(386.0), 0.01)
+    }
+
     @Test fun `un guion de la linea de precio no es una vela`() {
         // Guiones de 5 px, el mismo ancho que estas velas: visto en la prueba con emulador.
         for (s in 1..40) {
