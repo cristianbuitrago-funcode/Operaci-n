@@ -1,0 +1,13 @@
+package com.fiboanalyzer.analisis
+
+/** Umbrales iniciales del informe de fases 1-2. Se ajustarán con datos, nunca para que un caso encaje. */
+data class ParametrosFibonacci(
+    val velasMinimas: Int = 50,
+    val periodoAtr: Int = 14,
+    val oscilacionMinimaAtr: Double = 1.0,
+    val impulsoMinimoAtr: Double = 3.0,
+    val velasAFavorMinimo: Double = 0.60,
+    val toleranciaZonaAtr: Double = 0.15,
+    val alejamientoMaximoAtr: Double = 1.0,
+    val velaAnomalaAtr: Double = 2.5,
+)

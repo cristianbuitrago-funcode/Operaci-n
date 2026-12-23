@@ -1,6 +1,8 @@
 # IQ OPTION AI ANALYZER: arquitectura (fase 3)
 
-Estado: **pendiente de tu revisión**. Es un diseño: no hay motor, APK ni pruebas ejecutadas.
+Estado: **aprobada por el usuario**. El avance real está en el [informe de las fases 4 y 5](fase-4-5-informe.md).
+
+**Cambio al aprobarla:** la app funciona en cuentas PRACTICE y REAL. Muestra la modalidad y no se bloquea por ella; si no puede leerla, indica «Desconocida». Se retira por eso el bloqueo V02.
 
 Las reglas V01–V16 y la puntuación vienen del [informe de las fases 1 y 2](fase-1-2-informe-estrategias.md). Los valores marcados **[P]** son propuestas mías que se ajustarán con datos.
 
@@ -36,8 +38,8 @@ Tres principios:
 
 ```mermaid
 flowchart LR
-    IQ["IQ Option en DEMO"] -->|"imagen autorizada"| CAP["Captura"]
-    CAP --> GUA{"Guardián: primer plano y DEMO"}
+    IQ["IQ Option: PRACTICE o REAL"] -->|"imagen autorizada"| CAP["Captura"]
+    CAP --> GUA{"Guardián: primer plano"}
     GUA -->|"no"| PAR["Detener"]
     GUA -->|"sí"| VIS["Visión: gráfico confirmado"]
     VIS -->|"dudoso"| NO["NO OPERAR y motivo"]
@@ -95,16 +97,16 @@ Las flechas significan "depende de". `nucleo-analisis` no depende de nadie: no s
 stateDiagram-v2
     [*] --> Detenido
     Detenido --> Verificando: Inicias y autorizas la captura
-    Verificando --> Leyendo: IQ Option visible y DEMO confirmado
+    Verificando --> Leyendo: IQ Option visible
     Verificando --> Detenido: No se confirma a tiempo
     Leyendo --> Vigilando: Gráfico leído con seguridad
     Vigilando --> Senal: Vela cerrada, sin bloqueos y puntuación suficiente
     Senal --> Vigilando: Caduca
     Vigilando --> Leyendo: Cambia el contexto
     Senal --> Leyendo: Cambia el contexto
-    Leyendo --> Detenido: IQ Option deja el primer plano o DEMO no se confirma
-    Vigilando --> Detenido: IQ Option deja el primer plano o DEMO no se confirma
-    Senal --> Detenido: IQ Option deja el primer plano o DEMO no se confirma
+    Leyendo --> Detenido: IQ Option deja el primer plano
+    Vigilando --> Detenido: IQ Option deja el primer plano
+    Senal --> Detenido: IQ Option deja el primer plano
 ```
 
 Salvo en `Senal`, el semáforo muestra NO OPERAR o "detenido". Para reanudar tras una detención, tú vuelves a iniciar el análisis.
@@ -164,7 +166,7 @@ La opción de una sola app excluye notificaciones y barras del sistema [5]. La a
 ### Privacidad
 
 - Las imágenes no se guardan. Solo se conservan datos del gráfico.
-- La zona del saldo se usa únicamente para comprobar DEMO. **El saldo no se registra.**
+- De la zona del saldo solo se usa el rótulo de la cuenta. **El saldo no se registra.**
 - Guardar capturas para corregir errores será una opción manual, apagada por defecto.
 
 ## 5. Detectar que IQ Option está en primer plano
@@ -179,7 +181,7 @@ Ninguna señal basta por sí sola. Se exigen todas las disponibles:
 
 Si una falla o se contradicen, la captura se pausa y el análisis se detiene (V01). En Android 15 o posterior, la consulta de uso se puede limitar a IQ Option [6]. En versiones anteriores Android devuelve eventos de otras apps: se descartan al momento y no se guardan.
 
-**Comprobación DEMO (V02):** se busca el indicador de cuenta de práctica al iniciar y en cada análisis. Si no se ve o hay duda, se detiene. Ver un saldo no basta. El indicador exacto lo definiré con tus capturas.
+**Modalidad de cuenta:** se lee del rótulo (PRACTICE o REAL) y es informativa. Si no se ve o aparecen ambas, se muestra «Desconocida». No se deduce por el saldo ni por su color.
 
 ## 6. Reconocimiento visual
 
@@ -287,7 +289,7 @@ La pantalla dirá siempre: **"Calidad técnica, no probabilidad de ganar"**.
 
 | Grupo | Reglas | Efecto |
 |---|---|---|
-| Seguridad | V01 primer plano, V02 DEMO | Detiene el análisis |
+| Seguridad | V01 primer plano | Detiene el análisis |
 | Lectura | V03–V05, V07 | NO OPERAR; vuelve a leer |
 | Técnicos | V06, V08–V14 | NO OPERAR; espera otra vela |
 | Disciplina | V15 noticias, V16 límites | NO OPERAR; sigue registrando en segundo plano para estadísticas |
@@ -335,7 +337,7 @@ Cuando aparece una señal, la app anota el precio y comprueba qué pasó a los *
 
 Los NO OPERAR repetidos por el mismo motivo se agrupan. Podrás exportar a CSV.
 
-**Orígenes que nunca se mezclan:** histórico, hipotético en DEMO, operado en DEMO y datos introducidos manualmente de otra cuenta. OTC y no OTC también van separados.
+**Orígenes que nunca se mezclan:** histórico, hipotético, operado en PRACTICE, operado en REAL y cuenta desconocida. OTC y no OTC también van separados.
 
 ### Estadísticas
 
@@ -438,7 +440,7 @@ Cero errores en 300 lecturas solo indicaría un fallo real inferior a cerca del 
 | Detener al salir de IQ Option | **Requiere prueba** de rapidez y fiabilidad |
 | Leer velas con precisión | **Requiere prueba** con tus capturas |
 | Leer activo, temporalidad y vencimiento | **Requiere prueba**; depende de lo que muestre la pantalla |
-| Verificar DEMO | **Requiere prueba**; sin ello no se analiza |
+| Identificar PRACTICE o REAL | **Requiere prueba**; si no se logra, se muestra «Desconocida» |
 | Medir hasta 15 minutos | **Viable** si mantienes el gráfico visible |
 | Que tus vencimientos sean rentables | **Desconocido**; solo lo dirán los datos |
 | Detectar noticias | **No viable** solo con el gráfico; las marcas tú |

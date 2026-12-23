@@ -178,7 +178,7 @@ Origen: **[D]** documentos, **[U]** requisito tuyo, **[P]** propuesta mía por f
 | ID | Condición | Origen |
 |---|---|---|
 | V01 | IQ Option no está en primer plano: se detiene la observación | U |
-| V02 | No se puede verificar visualmente la cuenta **DEMO**: se detiene el análisis | U |
+| V02 | *Retirado por el usuario al aprobar la fase 3.* La cuenta (PRACTICE, REAL o desconocida) se muestra, pero no bloquea | U |
 | V03 | Activo, temporalidad o escala no identificados con seguridad | U |
 | V04 | Vencimiento no identificado y no indicado por ti | U |
 | V05 | Cambió activo, temporalidad, vencimiento o gráfico: se anula la señal y se empieza de cero | U |
@@ -290,6 +290,7 @@ Con tu validación empiezo la fase 3 (arquitectura). La primera prueba de la fas
 
 ## 11. Decisiones tomadas al validar
 
+- **Cuenta (al aprobar la fase 3):** la app analiza tanto en PRACTICE como en REAL. Quien elige la cuenta y decide operar es el usuario.
 1. **Vencimientos:** se mantienen 1:00, 1:30 y 3:00, y se añaden 5, 10 y 15 minutos. Todos se evalúan por separado en DEMO como SIN VALIDAR.
 2. **Monto:** 2.000 COP de referencia, con advertencia visible de su porcentaje sobre el capital.
 3. **Aumentos:** +1.000 COP solo si se cumplen las seis condiciones: meta mensual de 20.000 COP netos, 100 operaciones con el mismo método, resultado neto positivo, cumplimiento superior al 90 %, rachas y retroceso máximo evaluados, y nuevo monto dentro de los límites. La decisión siempre es manual.

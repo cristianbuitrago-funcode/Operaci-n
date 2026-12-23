@@ -1,0 +1,194 @@
+package com.fiboanalyzer.vision
+
+import java.text.Normalizer
+import kotlin.math.abs
+
+/** Interpreta los textos de la pantalla. Ante dos lecturas posibles devuelve null: nunca elige al azar. */
+object LectorTextos {
+    private fun plano(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").uppercase().trim()
+
+    // --- Cuenta -------------------------------------------------------------------------------
+
+    private val PRACTICA = Regex("""\bPRACTICE\b|CUENTA (DE )?PRACTICA|\bDEMO (ACCOUNT|BALANCE)\b|CUENTA (DE )?DEMO|SALDO DE PRACTICA""")
+    private val REAL = Regex("""\bREAL (ACCOUNT|BALANCE)\b|CUENTA REAL|SALDO REAL""")
+
+    /** Solo por su rótulo. El color o el importe del saldo no bastan para afirmarlo. */
+    fun cuenta(textos: List<Texto>): Cuenta {
+        val t = textos.map { plano(it.valor) }
+        val p = t.any { PRACTICA.containsMatchIn(it) }
+        val r = t.any { REAL.containsMatchIn(it) }
+        return if (p == r) Cuenta.DESCONOCIDA else if (p) Cuenta.PRACTICE else Cuenta.REAL
+    }
+
+    // --- Activo -------------------------------------------------------------------------------
+
+    private val DIVISAS = setOf("EUR", "USD", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "SGD", "NOK", "SEK", "DKK", "PLN", "HUF",
+        "CZK", "TRY", "ZAR", "MXN", "BRL", "COP", "CLP", "PEN", "INR", "IDR", "THB", "PHP", "HKD", "CNH", "BTC", "ETH", "LTC", "XRP",
+        "XAU", "XAG", "SOL", "BNB", "ADA", "DOGE", "TRX", "BCH", "EOS", "DASH")
+    private val PAR = Regex("""\b([A-Z]{3,4})\s?/\s?([A-Z]{3,4})\b(.*)""")
+    private val OTROS = listOf("CRUDE OIL BRENT", "CRUDE OIL WTI", "GOLD", "SILVER", "NATURAL GAS", "PLATINUM", "APPLE", "AMAZON",
+        "GOOGLE", "MICROSOFT", "TESLA", "META", "NETFLIX", "NVIDIA", "ALIBABA GROUP", "INTEL", "COCA-COLA", "MCDONALD'S", "NIKE",
+        "BITCOIN", "ETHEREUM", "TRUMP COIN", "MELANIA COIN", "US 100", "US 500", "US 30", "GERMANY 40", "UK 100", "JAPAN 225", "USOUSD", "UKOUSD")
+
+    /**
+     * Con varias pestañas abiertas se necesita uno que destaque: el que aparece más veces (pestaña y gráfico).
+     * Un nombre cortado ("Crude Oi…") solo vale si corresponde a un único activo conocido.
+     */
+    fun activo(textos: List<Texto>): Activo? {
+        val vistos = textos.mapNotNull { unActivo(plano(it.valor)) }
+        val porVeces = vistos.groupingBy { it.nombre }.eachCount()
+        val max = porVeces.values.maxOrNull() ?: return null
+        val nombre = porVeces.filterValues { it == max }.keys.singleOrNull() ?: return null
+        val iguales = vistos.filter { it.nombre == nombre }
+        // La mención cortada ("EUR/USD (O…") o completa de OTC pesa más que otra que lo omite.
+        return Activo(nombre, iguales.any { it.otc })
+    }
+
+    private fun unActivo(t: String): Activo? {
+        val otc = Regex("""\(\s?[O0](TC|T|\.\.|…|$)|\bOTC\b""").containsMatchIn(t)
+        PAR.find(t)?.let { m ->
+            val (a, b) = m.destructured
+            if (a in DIVISAS && b in DIVISAS && a != b) return Activo("$a/$b", otc)
+        }
+        val cortado = t.contains("…") || t.contains("..")
+        val base = t.substringBefore("(").substringBefore("…").substringBefore("..").trim()
+        if (base.length < 4) return null
+        val c = if (cortado) OTROS.filter { it.startsWith(base) } else OTROS.filter { it == base }
+        return c.singleOrNull()?.let { Activo(it, otc) }
+    }
+
+    fun tipo(textos: List<Texto>): TipoOpcion {
+        val t = textos.map { plano(it.valor) }
+        val vistos = buildSet {
+            for (x in t) when (x) {
+                "BINARY", "BINARIA", "BINARIAS" -> add(TipoOpcion.BINARIA)
+                "DIGITAL", "DIGITALES" -> add(TipoOpcion.DIGITAL)
+                "BLITZ" -> add(TipoOpcion.BLITZ)
+                "TURBO" -> add(TipoOpcion.TURBO)
+            }
+        }
+        return vistos.singleOrNull() ?: TipoOpcion.DESCONOCIDO
+    }
+
+    fun pago(textos: List<Texto>): Int? = textos
+        .mapNotNull { Regex("""^\+\s?(\d{2,3})\s?%$""").find(it.valor.trim())?.groupValues?.get(1)?.toInt() }
+        .filter { it in 10..100 }.distinct().singleOrNull()
+
+    // --- Escala de precio ---------------------------------------------------------------------
+
+    private val PRECIO = Regex("""\d{1,6}[.,]\d{1,8}""")
+
+    class Escala(private val recta: Recta, val puntos: Int, val precioActual: Double?, val yActual: Double?) {
+        fun precio(y: Double) = recta.y(y)
+        fun pixel(precio: Double) = (precio - recta.origen) / recta.pendiente
+        val porPixel get() = abs(recta.pendiente)
+    }
+
+    /**
+     * Une tres clases de referencia: etiquetas del eje, "High/Low" (marcan el extremo de las velas) y precio actual.
+     * Exige tres puntos alineados; así un número ajeno no puede fijar una escala falsa.
+     */
+    fun escala(textos: List<Texto>, velas: LecturaVelas): Escala? {
+        val derecha = velas.velas.last().x + velas.paso / 2
+        val arriba = velas.velas.minOf { it.mechaSup }.toDouble()
+        val abajo = velas.velas.maxOf { it.mechaInf } + 1.0
+        class P(val y: Double, val v: Double, val eje: Boolean)
+        val puntos = mutableListOf<P>()
+        for (t in textos) {
+            val p = plano(t.valor)
+            if ('%' in p || '$' in p || ':' in p) continue
+            val v = PRECIO.findAll(p.replace(" ", "")).singleOrNull()?.value?.replace(',', '.')?.toDoubleOrNull() ?: continue
+            when {
+                Regex("""^(HIGH|MAX|ALTO|MAXIMO)\b""").containsMatchIn(p) -> puntos += P(arriba, v, false)
+                Regex("""^(LOW|MIN|BAJO|MINIMO)\b""").containsMatchIn(p) -> puntos += P(abajo, v, false)
+                t.caja.x0 > derecha -> puntos += P(t.caja.cy, v, true)
+            }
+        }
+        val tol = maxOf(3.0, (textos.map { it.caja.alto }.filter { it > 0 }.minOrNull() ?: 12) * 0.25)
+        var mejor: List<P> = emptyList()
+        for (a in puntos) for (b in puntos) {
+            if (b.y - a.y < 20 || a.v <= b.v) continue // Más abajo en pantalla = precio menor.
+            val r = Recta.ajustar(listOf(a.y, b.y), listOf(a.v, b.v))!!
+            val dentro = puntos.filter { abs((it.v - r.origen) / r.pendiente - it.y) <= tol }
+            if (dentro.map { it.v }.distinct().size > mejor.map { it.v }.distinct().size) mejor = dentro
+        }
+        // Tres valores distintos y separados: dos etiquetas casi juntas no sirven como comprobación.
+        if (mejor.map { it.v }.distinct().size < 3 || mejor.maxOf { it.y } - mejor.minOf { it.y } < 40) return null
+        val recta = Recta.ajustar(mejor.map { it.y }, mejor.map { it.v }) ?: return null
+        // El precio actual lleva más decimales que el eje.
+        val decimales = { x: P -> x.v.toBigDecimal().stripTrailingZeros().scale() }
+        val actual = mejor.filter { it.eje }.let { e ->
+            val m = e.maxOfOrNull(decimales) ?: 0
+            e.filter { decimales(it) == m }.singleOrNull()?.takeIf { x -> e.count { decimales(it) < m } >= 1 || e.size == 1 }
+        }
+        return Escala(recta, mejor.size, actual?.v, actual?.y)
+    }
+
+    // --- Temporalidad -------------------------------------------------------------------------
+
+    private val DURACIONES = listOf(5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 28800, 43200, 86400)
+    private val HORA = Regex("""(?:^|\s)(\d{1,2}):(\d{2})(?::(\d{2}))?$""")
+
+    /** Segundos por vela deducidos del eje de tiempo, o null si no hay al menos dos horas legibles. */
+    fun segundosPorVelaSegunEje(textos: List<Texto>, paso: Double): Int? {
+        val horas = textos.mapNotNull { t ->
+            val m = HORA.find(t.valor.trim()) ?: return@mapNotNull null
+            val (h, mi, s) = m.destructured
+            if (h.toInt() > 23 || mi.toInt() > 59) null
+            else Triple(t.caja.cx, t.caja.cy, h.toInt() * 3600 + mi.toInt() * 60 + (s.toIntOrNull() ?: 0))
+        }
+        // El eje es la fila inferior con más horas alineadas.
+        val fila = horas.map { a -> horas.filter { abs(it.second - a.second) < 8 } }
+            .maxWithOrNull(compareBy({ it.size }, { it.first().second }))?.sortedBy { it.first } ?: return null
+        val pasos = fila.zipWithNext { a, b -> ((b.third - a.third + 86400) % 86400) / (b.first - a.first) * paso }
+        if (pasos.isEmpty()) return null
+        val candidatos = pasos.map { p -> DURACIONES.minByOrNull { abs(it - p) / it }!!.takeIf { abs(it - p) / it < 0.08 } }
+        return candidatos.distinct().singleOrNull()
+    }
+
+    /** Todos los rótulos tipo "5s", "1m": puede haber dos (temporalidad y rango visible), por eso es un conjunto. */
+    fun rotulosDuracion(textos: List<Texto>): Set<Int> = textos.mapNotNull { t ->
+        Regex("""^(\d{1,2})\s?(S|SEC|SEG|M|MIN|H|D)$""").find(plano(t.valor))?.let { m ->
+            m.groupValues[1].toInt() * when (m.groupValues[2][0]) { 'S' -> 1; 'M' -> 60; 'H' -> 3600; else -> 86400 }
+        }
+    }.toSet()
+
+    // --- Vencimiento --------------------------------------------------------------------------
+
+    /** `ahoraSeg`: segundos desde medianoche en el teléfono. */
+    fun vencimiento(textos: List<Texto>, ahoraSeg: Int): Vencimiento? {
+        val rotulo = textos.filter { Regex("""^(EXPIRATION|EXPIRACION|VENCIMIENTO|EXPIRA|CADUCIDAD)( TIME)?\b""").containsMatchIn(plano(it.valor)) }
+            .singleOrNull() ?: return null
+        // El valor puede venir en la misma línea o justo debajo o al lado.
+        val propios = listOf(rotulo.copy(valor = plano(rotulo.valor).replace(Regex("""^[A-Z ]+"""), "")))
+        val cerca = textos.filter {
+            it !== rotulo && it.caja.cy - rotulo.caja.cy in -0.6 * rotulo.caja.alto..3.5 * rotulo.caja.alto &&
+                it.caja.x0 < rotulo.caja.x1 + 2 * rotulo.caja.ancho && it.caja.x1 > rotulo.caja.x0 - rotulo.caja.ancho / 2
+        }
+        val valores = (propios + cerca).mapNotNull { interpretarVencimiento(it.valor, ahoraSeg) }.distinct()
+        return valores.singleOrNull()
+    }
+
+    private val DURACIONES_VENCIMIENTO = setOf(30, 60, 90, 120, 180, 240, 300, 600, 900)
+
+    internal fun interpretarVencimiento(valor: String, ahoraSeg: Int): Vencimiento? {
+        val t = plano(valor)
+        Regex("""(?:^|\s)(\d{1,3})\s?(S|SEC|SEG|M|MIN|H)$""").find(t)?.let { m ->
+            val s = m.groupValues[1].toInt() * when (m.groupValues[2][0]) { 'S' -> 1; 'M' -> 60; else -> 3600 }
+            return Vencimiento(texto(s), s, Origen.PANTALLA)
+        }
+        val m = Regex("""(?:^|\D)(\d{1,2}):(\d{2})$""").find(t) ?: return null
+        val a = m.groupValues[1].toInt(); val b = m.groupValues[2].toInt()
+        if (b > 59) return null
+        // "11:28" es una hora; "1:30" es una duración. Solo se acepta si una de las dos lecturas tiene sentido.
+        val comoHora = if (a > 23) null else ((a * 3600 + b * 60 - ahoraSeg + 86400) % 86400).takeIf { it in 1..3600 }
+        val comoDuracion = (a * 60 + b).takeIf { it in DURACIONES_VENCIMIENTO }
+        return when {
+            comoHora != null && comoDuracion == null -> Vencimiento("%02d:%02d".format(a, b), comoHora, Origen.PANTALLA)
+            comoHora == null && comoDuracion != null -> Vencimiento(texto(comoDuracion), comoDuracion, Origen.PANTALLA)
+            else -> null
+        }
+    }
+
+    fun texto(seg: Int) = "%d:%02d".format(seg / 60, seg % 60)
+}
