@@ -1,7 +1,7 @@
 # IQ OPTION AI ANALYZER: informe de las fases 1 y 2
 
 Fase 1: estudio de los documentos. Fase 2: reglas programables.
-Estado: **pendiente de tu validación**. Todavía no hay código, APK ni pruebas.
+Estado: **validado por el usuario**. Decisiones en la sección 11. Todavía no hay código, APK ni pruebas.
 
 ## 1. Lo más importante
 
@@ -287,6 +287,15 @@ Con pago del 80 %, ni siquiera un 60 % observado en 200 operaciones confirmaría
 4. **Capturas.** Necesito entre 10 y 20 capturas de IQ Option en **DEMO**, desde tu teléfono, con distintos activos, temporalidades y vencimientos. Tapa tus datos personales. También el modelo del teléfono y la versión de Android.
 
 Con tu validación empiezo la fase 3 (arquitectura). La primera prueba de la fase 4 será la captura de pantalla, porque de ella depende todo el proyecto.
+
+## 11. Decisiones tomadas al validar
+
+1. **Vencimientos:** se mantienen 1:00, 1:30 y 3:00, y se añaden 5, 10 y 15 minutos. Todos se evalúan por separado en DEMO como SIN VALIDAR.
+2. **Monto:** 2.000 COP de referencia, con advertencia visible de su porcentaje sobre el capital.
+3. **Aumentos:** +1.000 COP solo si se cumplen las seis condiciones: meta mensual de 20.000 COP netos, 100 operaciones con el mismo método, resultado neto positivo, cumplimiento superior al 90 %, rachas y retroceso máximo evaluados, y nuevo monto dentro de los límites. La decisión siempre es manual.
+4. **Prioridad:** pocas señales. Ante lectura dudosa, falta de tendencia o impulso, o contradicción, NO OPERAR.
+
+La [arquitectura de la fase 3](fase-3-arquitectura.md) recoge datos posteriores sobre tipos de opción, precios OTC y condiciones de uso.
 
 ---
 
