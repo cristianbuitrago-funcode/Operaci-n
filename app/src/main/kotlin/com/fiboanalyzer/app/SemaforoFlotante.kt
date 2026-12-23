@@ -12,6 +12,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.fiboanalyzer.vision.Cuenta
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +30,7 @@ class SemaforoFlotante(private val c: Context, private val alCerrar: () -> Unit)
     private val dp = c.resources.displayMetrics.density
     private fun texto(tam: Float, color: Int) = TextView(c).apply { textSize = tam; setTextColor(color); maxWidth = (230 * dp).toInt() }
     private val titulo = texto(17f, AMARILLO)
+    private val cuenta = texto(13f, Color.WHITE)
     private val motivo = texto(12f, Color.WHITE)
     private val detalle = texto(11f, Color.LTGRAY).apply { visibility = View.GONE }
     private val vista = LinearLayout(c).apply {
@@ -41,7 +43,7 @@ class SemaforoFlotante(private val c: Context, private val alCerrar: () -> Unit)
                 text = "×"; contentDescription = "Detener análisis"; setPadding(m * 2, 0, m / 2, 0); setOnClickListener { alCerrar() }
             })
         }, LinearLayout.LayoutParams((210 * dp).toInt(), -2))
-        addView(titulo); addView(motivo); addView(detalle)
+        addView(cuenta); addView(titulo); addView(motivo); addView(detalle)
     }
     private val lugar = WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT
@@ -54,9 +56,10 @@ class SemaforoFlotante(private val c: Context, private val alCerrar: () -> Unit)
     }
 
     private fun pintar(e: EstadoApp) {
+        cuenta.text = "Cuenta: ${(e.lectura?.cuenta ?: Cuenta.DESCONOCIDA).texto}"
         titulo.text = Dictamen.TITULO
         motivo.text = Dictamen.motivo(e)
-        detalle.text = Detalles.lineas(e).joinToString("\n") { "${it.first}: ${it.second}" }
+        detalle.text = Detalles.lineas(e).drop(1).joinToString("\n") { "${it.first}: ${it.second}" }
     }
 
     fun zona(): Rect { val p = IntArray(2); vista.getLocationOnScreen(p); return Rect(p[0], p[1], p[0] + vista.width, p[1] + vista.height) }

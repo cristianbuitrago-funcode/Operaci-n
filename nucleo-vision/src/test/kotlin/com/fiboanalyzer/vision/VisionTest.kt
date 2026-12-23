@@ -63,6 +63,9 @@ class VisionTest {
 
     @Test fun `imagen negra y pantalla sin grafico`() {
         assertEquals(listOf(Rechazo.IMAGEN_NEGRA), LectorGrafico.leer(Imagen(200, 200, IntArray(40000)), emptyList(), 0).rechazos)
+        // Pantalla protegida con barra de estado y semáforo encima: visto en el emulador.
+        val protegida = Imagen(200, 400, IntArray(80000) { i -> val x = i % 200; val y = i / 200; if (y in 80..120 && x in 5..120 || y in 5..9 && x % 9 == 0) Escena.rgb(230, 230, 230) else 0 })
+        assertEquals(listOf(Rechazo.IMAGEN_NEGRA), LectorGrafico.leer(protegida, emptyList(), 0).rechazos)
         val lisa = Imagen(300, 300, IntArray(90000) { Escena.rgb(40, 40, 60) })
         assertTrue(Rechazo.SIN_VELAS in LectorGrafico.leer(lisa, emptyList(), 0).rechazos)
     }
@@ -119,6 +122,19 @@ class VisionTest {
         assertEquals(e.max, s.precio(e.yArriba.toDouble()), e.porPixel * 2); assertEquals(c, s.precioActual!!, 1e-5)
         assertNull("dos puntos no bastan", LectorTextos.escala(t.take(2), v))
         assertNull(LectorTextos.escala(listOf(e.texto("1.5", 1030, 300), e.texto("9.9", 1030, 600), e.texto("4.1", 1030, 900)), v))
+    }
+
+    @Test fun `la app no lee su propio rotulo de cuenta`() {
+        fun t(v: String, y: Int) = Texto(v, Rect(20, y, 200, y + 20))
+        val zona = { _: Int, y: Int -> y in 300..420 }
+        val propios = listOf(t("FIB0 ANALYZER", 310), t("Cuenta: PRACTICE (demo)", 340), t("NO OPERAR", 380))
+        val pantalla = listOf(t("EUR/USD", 100))
+        assertEquals(Cuenta.PRACTICE, LectorTextos.cuenta(pantalla + propios)) // El riesgo existe sin el filtro.
+        assertEquals(Cuenta.DESCONOCIDA, LectorTextos.cuenta(TextosPropios.quitar(pantalla + propios, zona)))
+        val real = pantalla + t("Real account", 60)
+        assertEquals(Cuenta.REAL, LectorTextos.cuenta(TextosPropios.quitar(real + propios, zona)))
+        // Con captura de una sola app no sale el semáforo: esa zona pertenece a IQ Option y no se descarta.
+        assertEquals(real + t("5 min", 350), TextosPropios.quitar(real + t("5 min", 350), zona))
     }
 
     @Test fun `un guion de la linea de precio no es una vela`() {

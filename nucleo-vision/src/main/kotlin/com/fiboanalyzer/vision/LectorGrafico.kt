@@ -7,9 +7,11 @@ import kotlin.math.abs
 /** Une velas y textos de UNA imagen. Cada dato queda confirmado o produce un rechazo con su motivo. */
 object LectorGrafico {
     private const val ATR_MINIMO_PX = 8.0
+    private const val CASI_NEGRA = 0.75
 
     fun leer(img: Imagen, textos: List<Texto>, ahoraSeg: Int, usuario: DatosUsuario = DatosUsuario()): LecturaGrafico {
-        if (img.esNegra()) return LecturaGrafico(listOf(Rechazo.IMAGEN_NEGRA))
+        val negra = img.parteNegra()
+        if (negra == 1.0) return LecturaGrafico(listOf(Rechazo.IMAGEN_NEGRA))
         val rechazos = mutableListOf<Rechazo>()
         val cuenta = LectorTextos.cuenta(textos) // Informativa: no bloquea en ningún caso.
         val activo = LectorTextos.activo(textos) ?: null.also { rechazos += Rechazo.SIN_ACTIVO }
@@ -19,7 +21,11 @@ object LectorGrafico {
         val base = LecturaGrafico(rechazos, cuenta, activo, LectorTextos.tipo(textos), vencimiento = vence, pagoPorcentaje = LectorTextos.pago(textos))
 
         val velas = DetectorVelas.detectar(img)
-        if (velas == null) { rechazos += Rechazo.SIN_VELAS; return base }
+        if (velas == null) {
+            // Las barras del sistema y el semáforo se ven aunque la app esté protegida: nunca es negra del todo.
+            if (activo == null && negra >= CASI_NEGRA) return LecturaGrafico(listOf(Rechazo.IMAGEN_NEGRA))
+            rechazos += Rechazo.SIN_VELAS; return base
+        }
 
         val temporalidad = temporalidad(textos, velas.paso, usuario, rechazos)
         val escala = LectorTextos.escala(textos, velas)

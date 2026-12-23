@@ -6,13 +6,14 @@ class Imagen(val ancho: Int, val alto: Int, val pixeles: IntArray) {
 
     operator fun get(x: Int, y: Int) = pixeles[y * ancho + x]
 
-    /** Una pantalla protegida (FLAG_SECURE) llega negra. Se muestrea una rejilla para que sea rápido. */
-    fun esNegra(): Boolean {
+    /** Parte negra de la imagen, de 0 a 1. Una pantalla protegida (FLAG_SECURE) llega negra. Se muestrea una rejilla. */
+    fun parteNegra(): Double {
+        var negros = 0; var total = 0
         for (y in 0 until alto step maxOf(1, alto / 64)) for (x in 0 until ancho step maxOf(1, ancho / 64)) {
-            val p = this[x, y]
-            if (rojo(p) > 8 || verde(p) > 8 || azul(p) > 8) return false
+            val p = this[x, y]; total++
+            if (rojo(p) <= 8 && verde(p) <= 8 && azul(p) <= 8) negros++
         }
-        return true
+        return negros.toDouble() / total
     }
 }
 

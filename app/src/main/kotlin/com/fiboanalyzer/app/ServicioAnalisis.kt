@@ -21,6 +21,7 @@ import com.fiboanalyzer.captura.VigilanteUso
 import com.fiboanalyzer.vision.LectorGrafico
 import com.fiboanalyzer.vision.Rechazo
 import com.fiboanalyzer.vision.Seguimiento
+import com.fiboanalyzer.vision.TextosPropios
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -90,16 +91,15 @@ class ServicioAnalisis : Service() {
                 delay(ESPERA_MS)
                 if (!delante || !visible) continue
                 val f = sesion?.tomar() ?: continue
+                val zona = semaforo?.zona() // Donde estaba al capturar, no al terminar de leer.
                 val t0 = System.nanoTime()
                 val leidos = try { texto.leer(f.bitmap) } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     Log.w(TAG, "Fallo del lector de texto: ${e.javaClass.simpleName}"); continue
                 }
                 val t1 = System.nanoTime()
-                // Con pantalla completa el propio semáforo sale en la imagen: se ignora su zona.
-                val propio = leidos.any { it.valor.contains(SemaforoFlotante.MARCA, ignoreCase = true) }
-                val zona = if (propio) semaforo?.zona() else null
-                val textos = if (zona == null) leidos else leidos.filterNot { zona.contains(it.caja.cx.toInt(), it.caja.cy.toInt()) }
+                val propio = TextosPropios.hay(leidos)
+                val textos = TextosPropios.quitar(leidos) { x, y -> zona?.contains(x, y) == true }
                 val lectura = LectorGrafico.leer(f.imagen, textos, LocalTime.now().toSecondOfDay(), Tablero.usuario.value)
                 val s = seguimiento.procesar(lectura)
                 val t2 = System.nanoTime()
