@@ -31,7 +31,8 @@ class SemaforoFlotante(private val c: Context, private val alCerrar: () -> Unit)
     private val ventanas = c.getSystemService(WindowManager::class.java)
     private val ambito = CoroutineScope(Dispatchers.Main + Job())
     private val dp = c.resources.displayMetrics.density
-    private fun texto(tam: Float, color: Int) = TextView(c).apply { textSize = tam; setTextColor(color); maxWidth = (230 * dp).toInt() }
+    private fun Int.enPx() = (this * dp).toInt()
+    private fun texto(tam: Float, color: Int) = TextView(c).apply { textSize = tam; setTextColor(color) }
     private val titulo = texto(17f, AMARILLO)
     private val cuenta = texto(13f, Color.WHITE)
     private val motivo = texto(12f, Color.WHITE)
@@ -45,8 +46,9 @@ class SemaforoFlotante(private val c: Context, private val alCerrar: () -> Unit)
             addView(texto(18f, Color.LTGRAY).apply {
                 text = "×"; contentDescription = "Detener análisis"; setPadding(m * 2, 0, m / 2, 0); setOnClickListener { alCerrar() }
             })
-        }, LinearLayout.LayoutParams((210 * dp).toInt(), -2))
-        addView(cuenta); addView(titulo); addView(motivo); addView(detalle)
+        }, LinearLayout.LayoutParams(ANCHO_DP.enPx(), -2))
+        // Todos con el mismo ancho fijo: si se midieran más anchos de lo que se dibujan, la última línea quedaría cortada.
+        for (t in listOf(cuenta, titulo, motivo, detalle)) addView(t, LinearLayout.LayoutParams(ANCHO_DP.enPx(), -2))
     }
     private val lugar = WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT
@@ -88,6 +90,7 @@ class SemaforoFlotante(private val c: Context, private val alCerrar: () -> Unit)
     }
 
     companion object {
+        private const val ANCHO_DP = 210
         const val MARCA = "FIBO ANALYZER"; 
         private val AMARILLO = Color.rgb(242, 193, 78)
         // Tonos pálidos: si el semáforo sale en la imagen, el detector no los toma por velas.
@@ -103,10 +106,10 @@ object Detalles {
         add("Activo" to (l?.activo?.toString() ?: "—"))
         add("Velas de" to (l?.temporalidad?.etiqueta ?: "—"))
         add("Vence" to (l?.vencimiento?.let { "${it.etiqueta}${if (it.origen == Origen.USUARIO) " (puesto por ti)" else ""} · ${if (it.admitido) "SIN VALIDAR" else "NO ADMITIDO"}" } ?: "—"))
-        add("Velas leídas" to "${maxOf(e.velasAcumuladas, l?.cerradas?.size ?: 0)} de 50")
+        add("Velas leídas" to "${maxOf(e.velasAcumuladas, l?.cerradas?.size ?: 0)} (mínimo 50)")
         if (l != null && l.rechazos.size > 1) add("También" to l.rechazos.drop(1).joinToString("; ") { it.texto })
         add("Tendencia" to (a?.estructura?.tendencia?.name?.lowercase() ?: "—"))
-        add("Retroceso" to (a?.profundidadCierre?.let { "%.1f %%".format(it * 100) } ?: "—"))
+        add("Retroceso al cierre" to (a?.profundidadCierre?.let { "%.1f %%".format(it * 100) } ?: "—"))
         e.decision?.zona?.let { add("Zona" to it.texto) }
         e.decision?.confirmaciones?.takeIf { it.isNotEmpty() }?.let { add("Confirma" to it.joinToString(", ")) }
         if (p != null) {

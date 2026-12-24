@@ -59,7 +59,15 @@ Allí apareció una señal cada 160 velas, aproximadamente. En velas de 1 minuto
 
 ### Emulador Android 14
 
-**En curso.** Falta comprobar que la señal aparece en el semáforo y caduca sola.
+| Prueba, con el gráfico inventado del simulador | Resultado |
+|---|---|
+| Señal desde la imagen | SUBIR con 79 puntos, igual que el motor con los datos exactos. 62 velas leídas |
+| Semáforo encima del gráfico | La app no reconoció el activo y se quedó en NO OPERAR |
+| Salir de la app | Se detuvo en 1,4 segundos; el objetivo es 1 segundo |
+| Texto «Vence en… · válida hasta…» | No se veía: quedaba cortado. Corregido; **repetición en curso** |
+| La señal se apaga sola | Probado de forma automática; **en pantalla, en curso** |
+
+Este emulador tardó de 1 a 2 minutos por lectura. Ese tiempo no representa el de un teléfono.
 
 ## Interpretaciones que debes conocer
 
