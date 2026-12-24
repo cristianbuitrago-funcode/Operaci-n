@@ -6,7 +6,7 @@ package com.fiboanalyzer.vision
  */
 object TextosPropios {
     /** Varias marcas: basta con que el lector reconozca una. */
-    private val MARCAS = listOf("FIBO", "ANALYZER", "NO OPERAR")
+    private val MARCAS = listOf("FIBO", "ANALYZER", "NO OPERAR", "SIN VALIDAR", "NO PROBABILIDAD")
 
     fun hay(textos: List<Texto>) = textos.any { t -> MARCAS.any { t.valor.contains(it, ignoreCase = true) } }
 

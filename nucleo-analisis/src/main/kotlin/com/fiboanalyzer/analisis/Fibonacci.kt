@@ -14,6 +14,8 @@ data class Impulso(
     val precioB: Double,
     val atrAlConfirmar: Double,
     val velasAFavor: Double,
+    /** Cuánto superó el mejor cierre del tramo al extremo anterior, en ATR. */
+    val rupturaAtr: Double = 0.0,
 ) {
     val tamano get() = abs(precioB - precioA)
 
@@ -41,7 +43,7 @@ enum class ZonaFib(val texto: String) {
     val admiteConfirmacion get() = this == NIVEL_38 || this == PRINCIPAL || this == PROFUNDA
 }
 
-/** Motivos de NO OPERAR que ya puede comprobar esta fase. Los códigos son los del informe aprobado. */
+/** Motivos de NO OPERAR. Los códigos son los del informe aprobado. */
 enum class Bloqueo(val codigo: String, val texto: String) {
     POCAS_VELAS("V07", "Faltan velas legibles"),
     SIN_IMPULSO("V08", "No hay un impulso claro para trazar Fibonacci"),
@@ -50,6 +52,14 @@ enum class Bloqueo(val codigo: String, val texto: String) {
     TARDIO("V12", "El precio ya se alejó de la zona"),
     VELA_ANOMALA("V13", "Última vela anormalmente grande"),
     FUERA_DE_ZONA("ZONA", "El retroceso no está en una zona válida"),
+    SIN_CONFIRMACION("V11", "Precio en zona, pero sin vela de confirmación"),
+    CONTRADICCION("V14", "Señales contradictorias"),
+    NOTICIA("V15", "Pausa por noticia marcada por ti"),
+    VENCIMIENTO("V04", "Vencimiento fuera de los acordados"),
+    EXIGENCIA_38("ZONA", "38,2 %: faltan tendencia fuerte o confluencias"),
+    EXIGENCIA_PROFUNDA("ZONA", "Zona profunda: falta confirmación más clara"),
+    PUNTUACION("PUNTOS", "Calidad técnica insuficiente"),
+    IMPULSO_USADO("UNA", "Ya hubo una señal en este impulso"),
 }
 
 data class AnalisisFibonacci(
@@ -143,9 +153,10 @@ class MotorFibonacci(private val p: ParametrosFibonacci = ParametrosFibonacci())
             val tramo = a.indice + 1..b.indice
             val atrB = atr[b.confirmadoEn] ?: continue
             val aFavor = tramo.count { velas[it].alcista }.toDouble() / tramo.count()
-            val rompio = tramo.any { velas[it].cierre > maximoPrevio.precio }
+            val ruptura = tramo.maxOf { velas[it].cierre } - maximoPrevio.precio
+            val rompio = ruptura > 0
             if (rompio && b.precio - a.precio >= p.impulsoMinimoAtr * atrB && aFavor >= p.velasAFavorMinimo)
-                return Impulso(Direccion.ALCISTA, a.indice, b.indice, a.precio, b.precio, atrB, aFavor)
+                return Impulso(Direccion.ALCISTA, a.indice, b.indice, a.precio, b.precio, atrB, aFavor, ruptura / atrB)
         }
         return null
     }

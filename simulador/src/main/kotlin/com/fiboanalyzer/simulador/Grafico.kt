@@ -11,26 +11,27 @@ import java.util.Locale
 
 /**
  * Gráfico inventado para probar la captura sin IQ Option. Imita colores y disposición, no la marca.
- * Extras: cuenta (texto), segura (FLAG_SECURE), segundos (duración de cada vela en la simulación).
+ * Extras: senal (true: la última vela cerrada confirma en zona), cuenta (texto), segura (FLAG_SECURE), segundos (duración de cada vela en la simulación).
  */
 class Grafico : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         if (intent.getBooleanExtra("segura", false)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        setContentView(Vista(intent.getStringExtra("cuenta") ?: "Practice account", intent.getIntExtra("segundos", 30)))
+        setContentView(Vista(intent.getStringExtra("cuenta") ?: "Practice account", intent.getIntExtra("segundos", 30), intent.getBooleanExtra("senal", false)))
     }
 
-    private inner class Vista(val cuenta: String, val segundos: Int) : View(this) {
+    private inner class Vista(val cuenta: String, val segundos: Int, val senal: Boolean) : View(this) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val inicio = System.currentTimeMillis()
         private val base = LocalTime.now().toSecondOfDay() / segundos * segundos
 
         /** Impulso 100→125 con retroceso a la zona 50-61,8 %, como en las pruebas de Fibonacci. */
-        private val puntos = listOf(0 to 104.0, 20 to 100.0, 30 to 110.0, 35 to 105.0, 55 to 125.0, 66 to 113.5, 90 to 114.5)
+        private val puntos = if (senal) listOf(0 to 104.0, 8 to 98.5, 16 to 104.0, 20 to 101.0, 28 to 110.0, 33 to 105.0, 48 to 125.0, 61 to 114.4, 62 to 115.7, 90 to 117.0)
+            else listOf(0 to 104.0, 20 to 100.0, 30 to 110.0, 35 to 105.0, 55 to 125.0, 66 to 113.5, 90 to 114.5)
         private fun precio(i: Double): Double {
             val k = puntos.indexOfLast { it.first <= i }.coerceIn(0, puntos.size - 2)
             val (a, pa) = puntos[k]; val (b, pb) = puntos[k + 1]
-            return pa + (pb - pa) * (i - a) / (b - a) + kotlin.math.sin(i * 2.1) * 0.25
+            return pa + (pb - pa) * (i - a) / (b - a) + if (senal) 0.0 else kotlin.math.sin(i * 2.1) * 0.25
         }
 
         override fun onDraw(c: Canvas) {
@@ -52,7 +53,7 @@ class Grafico : Activity() {
                 val x = 8f + (i - primera) * paso
                 p.color = if (cierre >= a) Color.rgb(44, 172, 64) else Color.rgb(219, 74, 49)
                 val cx = kotlin.math.floor(x + cuerpo / 2)
-                c.drawRect(cx - 1, y(maxOf(a, cierre) + .3), cx + 1, y(minOf(a, cierre) - .3), p)
+                c.drawRect(cx - 1, y(maxOf(a, cierre) + .3), cx + 1, y(minOf(a, cierre) - if (senal && i == 61) 1.5 else .3), p)
                 c.drawRect(x, y(maxOf(a, cierre)), x + cuerpo, maxOf(y(minOf(a, cierre)), y(maxOf(a, cierre)) + 2), p)
                 if (i % 15 == 0 && i > primera + 2) {
                     val s = Math.floorMod(base + (i - 62) * segundos, 86400)

@@ -8,8 +8,9 @@ enum class TipoOpcion { BINARIA, DIGITAL, BLITZ, TURBO, DESCONOCIDO }
 
 /** Vencimiento tal como se ve. Con hora fija, los segundos restantes bajan mientras se espera. */
 data class Vencimiento(val etiqueta: String, val segundos: Int, val origen: Origen) {
-    /** Los seis vencimientos aprobados. Con hora fija ("11:28") se decidirá en el motor, según lo que falte. */
-    val admitido get() = etiqueta != LectorTextos.texto(segundos) || segundos in APROBADOS
+    val horaFija get() = etiqueta != LectorTextos.texto(segundos)
+    /** Los seis vencimientos aprobados. Con hora fija ("11:28") cuenta el tiempo real que falta. */
+    val admitido get() = if (horaFija) segundos in 60..900 else segundos in APROBADOS
     companion object { val APROBADOS = setOf(60, 90, 180, 300, 600, 900) }
 }
 

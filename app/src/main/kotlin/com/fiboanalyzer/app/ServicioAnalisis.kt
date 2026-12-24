@@ -12,8 +12,10 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
-import com.fiboanalyzer.analisis.AnalisisFibonacci
-import com.fiboanalyzer.analisis.MotorFibonacci
+import com.fiboanalyzer.analisis.Decision
+import com.fiboanalyzer.analisis.Entorno
+import com.fiboanalyzer.analisis.GestorSenal
+import com.fiboanalyzer.analisis.MotorDecision
 import com.fiboanalyzer.captura.LectorMlKit
 import com.fiboanalyzer.captura.PrimerPlano
 import com.fiboanalyzer.captura.SesionCaptura
@@ -83,9 +85,10 @@ class ServicioAnalisis : Service() {
             }
         }
 
-        val motor = MotorFibonacci()
+        val motor = MotorDecision()
+        val gestor = GestorSenal()
         val seguimiento = Seguimiento()
-        var analisis: AnalisisFibonacci? = null
+        var decision: Decision? = null
         LectorMlKit().use { texto ->
             while (ambito.isActive) {
                 delay(ESPERA_MS)
@@ -103,21 +106,28 @@ class ServicioAnalisis : Service() {
                 val lectura = LectorGrafico.leer(f.imagen, textos, LocalTime.now().toSecondOfDay(), Tablero.usuario.value)
                 val s = seguimiento.procesar(lectura)
                 val t2 = System.nanoTime()
-                if (s.contextoCambio || s.serie.isEmpty()) analisis = null
+                val ahora = System.currentTimeMillis()
+                gestor.revisar(s.lectura.contexto?.toString(), s.lectura.precioActual, ahora)
+                if (s.contextoCambio || s.serie.isEmpty()) decision = null
                 // Una vez por vela cerrada, no por imagen.
-                if (s.lectura.valida && (s.velaNueva || analisis == null)) analisis = motor.analizar(s.serie)
+                val c = s.lectura.contexto; val vence = s.lectura.vencimiento
+                if (s.lectura.valida && c != null && vence != null && (s.velaNueva || decision == null)) {
+                    val e = Entorno(c.temporalidadSeg, vence.segundos, vence.horaFija, s.lectura.precisionPrecio, Tablero.enNoticia(ahora))
+                    decision = gestor.nuevaVela(motor.decidir(s.serie, e), "${c.activo} ${c.temporalidadSeg}", c.toString(), e, ahora, s.serie.last().cierre)
+                    gestor.revisar(c.toString(), s.lectura.precioActual, ahora) // El precio pudo alejarse antes de poder leerlo.
+                }
                 if (!delante || !visible) continue // Se perdió mientras se analizaba: no se publica.
                 Tablero.estado.update {
                     val d = it.diagnostico
                     it.copy(fase = if (s.lectura.valida) Fase.VIGILANDO else Fase.LEYENDO, motivo = "Leyendo el gráfico", lectura = s.lectura,
-                        analisis = analisis, velasAcumuladas = s.serie.size,
+                        decision = decision, senal = gestor.vigente, ultimoFin = gestor.ultimoFin, velasAcumuladas = s.serie.size,
                         diagnostico = d.copy(imagenes = d.imagenes + 1, negras = d.negras + if (Rechazo.IMAGEN_NEGRA in lectura.rechazos) 1 else 0,
                             validas = d.validas + if (lectura.valida) 1 else 0, tamano = "${f.imagen.ancho}×${f.imagen.alto}",
                             msTexto = (t1 - t0) / 1_000_000, msVision = (t2 - t1) / 1_000_000, pantallaCompleta = propio))
                 }
                 // Solo códigos técnicos: nunca textos de la pantalla ni saldo.
                 if (BuildConfig.REGISTRO_TECNICO) Log.i(TAG, "lectura=${lectura.rechazos} cuenta=${lectura.cuenta} activo=${lectura.activo} temp=${lectura.temporalidad?.etiqueta} " +
-                    "vence=${lectura.vencimiento?.etiqueta} cerradas=${lectura.cerradas.size} serie=${s.serie.size} zona=${analisis?.zona} bloqueos=${analisis?.bloqueos} " +
+                    "vence=${lectura.vencimiento?.etiqueta} cerradas=${lectura.cerradas.size} serie=${s.serie.size} zona=${decision?.zona} bloqueos=${decision?.bloqueos} accion=${decision?.accion} puntos=${decision?.puntuacion?.total} vigente=${gestor.vigente?.accion} " +
                     "completa=$propio texto=${(t1 - t0) / 1_000_000}ms vision=${(t2 - t1) / 1_000_000}ms")
             }
         }

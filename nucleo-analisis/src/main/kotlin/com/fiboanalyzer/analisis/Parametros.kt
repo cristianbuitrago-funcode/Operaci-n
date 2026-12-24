@@ -11,3 +11,13 @@ data class ParametrosFibonacci(
     val alejamientoMaximoAtr: Double = 1.0,
     val velaAnomalaAtr: Double = 2.5,
 )
+
+/** Valores iniciales [P] de la decisión. Sin validar: se revisarán en la fase 11 con datos separados. */
+data class ParametrosDecision(
+    val fibonacci: ParametrosFibonacci = ParametrosFibonacci(),
+    val umbral: Int = 75,
+    val minimoFibonacci: Int = 15,
+    val minimoPriceAction: Int = 12,
+    val margenSoporteAtr: Double = 0.5,
+    val rupturaClaraAtr: Double = 0.25,
+)

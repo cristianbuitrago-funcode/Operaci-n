@@ -1,0 +1,113 @@
+# Fibo Analyzer: informe de las fases 6 y 7
+
+Versión de prueba 0.3. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
+
+> **Ninguna señal está validada.** Las pruebas demuestran que el programa aplica las reglas acordadas, **no que las reglas ganen dinero**. La puntuación mide calidad técnica, no probabilidad de ganar.
+
+## Funcionalidades
+
+**Fase 6: confirmaciones**
+
+- Patrones en vela cerrada: envolvente, martillo o estrella fugaz, estrella del amanecer o del atardecer, perforación o nube oscura, harami, y tres soldados o cuervos. El doji no da dirección.
+- Rechazo de la zona de Fibonacci.
+- Soporte o resistencia con dos reacciones previas como mínimo.
+- Media de 21, RSI de 14 y volatilidad (ATR). La app los calcula; no hace falta añadirlos al gráfico.
+
+**Fase 7: decisión**
+
+- Primero los bloqueos y después los puntos. Un bloqueo anula cualquier puntuación.
+- Señal con 75 puntos o más, con mínimo de 15 en Fibonacci y 12 en velas.
+- El 38,2 % exige tendencia fuerte y dos confluencias. La zona de 61,8–78,6 % exige patrón y rechazo a la vez.
+- Una señal como máximo por impulso.
+- La señal desaparece al cerrar otra vela, al cumplirse su tiempo, si el precio se aleja más de 0,25 ATR o si cambia el activo, la temporalidad, el vencimiento o el tipo de opción.
+- Semáforo con acción, puntos, vencimiento y hora límite. Al tocarlo muestra zona, confirmaciones y desglose.
+- Pausa por noticias que marcas tú: 30 minutos antes y 30 después.
+
+Se conservan la arquitectura, las funciones y la seguridad de las fases anteriores: sin internet, sin accesibilidad y sin tocar IQ Option.
+
+## Reglas de bloqueo
+
+| Regla | Estado |
+|---|---|
+| V01, V03 a V10, V12 y V13 | Activas |
+| V11 tocar la zona sin confirmación | Activa |
+| V14 señales contradictorias | Activa |
+| V15 noticias | Activa, si las marcas |
+| V02 cuenta | Retirada por decisión tuya: solo informa |
+| **V16 límite diario o mensual** | **Pendiente**: necesita el registro de operaciones de las fases 9 y 10 |
+
+## Pruebas y resultados
+
+### Automáticas
+
+67 pruebas correctas: 37 del motor, 23 de lectura visual y 7 de detención. Incluyen tus dos capturas, que no se guardan en el repositorio. Sin ellas, las 2 pruebas de imágenes externas no comprueban nada.
+
+| Prueba | Resultado |
+|---|---|
+| Señal comprobada a mano, y su espejo para BAJAR | Correcto |
+| 1.500 mercados generados: simetría y ninguna señal con bloqueo activo | Correcto |
+| Decisión desde la imagen frente a datos exactos | 785 de 788 iguales. 3 señales no emitidas, 0 inventadas y 0 opuestas |
+| Errores introducidos a propósito en el motor | 14: 13 detectados tras ampliar las pruebas. El restante (patrón que empieza antes del extremo del impulso) no tiene prueba propia |
+
+### Control en mercado aleatorio
+
+649.200 velas al azar por ronda, tres rondas y unas 4.000 señales en cada una. El acierto quedó entre el **49 y el 51 %** en todos los plazos.
+
+Es lo que debe ocurrir: en un mercado al azar nadie puede acertar más. Confirma que el motor no usa información futura. **No dice nada sobre su acierto en IQ Option.** Con un pago del 85 % hace falta superar el 54,05 % solo para no perder.
+
+Allí apareció una señal cada 160 velas, aproximadamente. En velas de 1 minuto serían 2 o 3 horas de media; en un mercado real puede variar mucho.
+
+### Emulador Android 14
+
+**En curso.** Falta comprobar que la señal aparece en el semáforo y caduca sola.
+
+## Interpretaciones que debes conocer
+
+El informe aprobado no detallaba estos puntos. Los concreté así y son valores iniciales:
+
+| Punto | Cómo quedó |
+|---|---|
+| «Retroceso débil» (−10) | Dura menos de 3 velas o baja más rápido de lo que subió el impulso |
+| «Confluencia contraria» (−10) | Media y RSI en contra, o menos de 1 ATR hasta el extremo anterior |
+| CHoCH en contra (−15) | No resta puntos: bloquea, porque ya no hay tendencia clara o se perdió el origen. Es más estricto |
+| Vencimiento | Los seis se admiten por igual. La app **no recomienda** ninguno: faltan datos |
+
+## Limitaciones
+
+- **Señales sin estadísticas.** La app no guarda todavía ni las señales ni sus resultados. Eso llega en la fase 9; hasta entonces, anótalos a mano.
+- **Retraso.** Entre el cierre de la vela y el aviso pasan varias lecturas. En 1:00 y 1:30 ese retraso pesa mucho. Falta medirlo en tu teléfono.
+- **Límite de compra.** Con hora fija se supone que la compra cierra 30 segundos antes; la app no lee ese límite.
+- **50 velas.** Sin ellas siempre dirá NO OPERAR.
+- **Precios OTC.** Los fija la plataforma; un resultado en OTC no sirve para el mercado normal, ni al revés.
+
+## Pendiente
+
+1. Probar las señales en tu teléfono con IQ Option.
+2. Fase 8: interfaz definitiva.
+3. Fase 9: historial y medición de los seis vencimientos.
+4. Fase 10: capital, riesgo y límite diario (V16).
+5. Fase 11: backtesting con datos históricos y evaluación en DEMO. Solo entonces podrá decirse si un vencimiento funciona.
+
+## Prueba en tu teléfono
+
+Hazla en la **cuenta de práctica**, como acordamos para las pruebas iniciales.
+
+1. Instala la 0.3 encima de la anterior.
+2. Abre un gráfico de velas con más de 50 visibles y un vencimiento de 1 minuto o más.
+3. Déjalo quieto. Es normal ver NO OPERAR durante horas.
+4. Con cada motivo nuevo, comprueba si coincide con lo que ves en el gráfico.
+5. Si aparece SUBIR o BAJAR, despliega el semáforo y haz una captura en ese momento.
+6. Anota el precio de la señal y el de 1:00, 1:30, 3, 5, 10 y 15 minutos después.
+
+## Archivos
+
+| Ruta | Cambio |
+|---|---|
+| `nucleo-analisis/…/Patrones.kt` | Nuevo: patrones, rechazo, media y RSI |
+| `nucleo-analisis/…/MotorDecision.kt` | Nuevo: bloqueos, puntos y decisión |
+| `nucleo-analisis/…/GestorSenal.kt` | Nuevo: vigencia y una señal por impulso |
+| `nucleo-analisis/…/Fibonacci.kt`, `Parametros.kt` | Motivos nuevos, fuerza de la ruptura y valores iniciales |
+| `nucleo-vision/…/Lectura.kt`, `TextosPropios.kt` | Vencimiento con hora fija y nuevos textos del semáforo |
+| `app/…/ServicioAnalisis.kt`, `Estado.kt`, `SemaforoFlotante.kt`, `MainActivity.kt` | Señales, desglose y noticias |
+| `simulador/…/Grafico.kt` | Escenario con señal |
+| Pruebas | `MotorDecisionTest.kt` nuevo; `DeImagenAFibonacciTest.kt` ampliado |

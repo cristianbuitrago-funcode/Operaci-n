@@ -12,7 +12,7 @@ Versión de prueba 0.2. **No emite SUBIR ni BAJAR**: siempre muestra NO OPERAR y
 | Pantalla y semáforo (`app`) | Versión mínima para las pruebas. La interfaz definitiva es la fase 8 |
 | Historial, capital, backtesting | Sin empezar (fases 9 a 11) |
 
-**Las fases 4 y 5 no están cerradas.** Falta la prueba P0 en un teléfono real con IQ Option. Según la arquitectura, si la captura o la detención fallan ahí, el proyecto se para y lo revisamos.
+**Fases 4 y 5 aprobadas por el usuario** tras probar la app en su teléfono. Sigue pendiente medir allí la estabilidad y la detención con las 20 repeticiones de P0.
 
 ## Funcionalidades
 

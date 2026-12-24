@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         val u by Tablero.usuario.collectAsState()
         Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(14.dp)) {
             Text("Fibo Analyzer", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Asistente visual. No opera ni toca IQ Option. Versión de prueba: lee el gráfico y calcula Fibonacci, pero todavía no emite SUBIR ni BAJAR.",
+            Text("Asistente visual. No opera ni toca IQ Option. Las señales SUBIR y BAJAR están SIN VALIDAR: no hay estadísticas que demuestren que ganen.",
                 color = Color.LightGray, style = MaterialTheme.typography.bodyMedium)
 
             Tarjeta("Permisos") {
@@ -73,6 +73,17 @@ class MainActivity : ComponentActivity() {
                     u.vencimientoSeg) { v -> Tablero.usuario.value = u.copy(vencimientoSeg = v) }
             }
 
+            val noticia by Tablero.noticiaMs.collectAsState()
+            Tarjeta("Noticias") {
+                Text(noticia?.let { "Noticia a las ${Dictamen.hora(it).take(5)}. Sin señales desde 30 min antes hasta 30 min después." }
+                    ?: "Si hay una noticia económica importante, márcala: la app no la detecta.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                    listOf(null to "Ninguna", 0 to "Ahora", 15 to "En 15 min", 30 to "En 30 min", 60 to "En 1 h", 120 to "En 2 h").forEach { (m, t) ->
+                        AssistChip({ Tablero.noticiaMs.value = m?.let { System.currentTimeMillis() + it * 60_000L } }, { Text(t) })
+                    }
+                }
+            }
+
             if (e.fase == Fase.DETENIDO) {
                 val listo = permisos.first && permisos.second
                 Button({ pedirCaptura.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()) }, Modifier.fillMaxWidth().height(54.dp), enabled = listo) { Text("Iniciar análisis") }
@@ -80,6 +91,7 @@ class MainActivity : ComponentActivity() {
             } else OutlinedButton({ ServicioAnalisis.detener(this@MainActivity) }, Modifier.fillMaxWidth().height(54.dp)) { Text("Detener análisis") }
 
             Tarjeta("Estado: ${e.fase.texto}") {
+                Text(Dictamen.titulo(e), fontWeight = FontWeight.Bold)
                 Text(Dictamen.motivo(e))
                 if (e.fase != Fase.DETENIDO) Detalles.lineas(e).forEach { Dato(it.first, it.second) }
             }

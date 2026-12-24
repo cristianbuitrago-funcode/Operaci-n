@@ -12,12 +12,14 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.fiboanalyzer.analisis.Accion
 import com.fiboanalyzer.vision.Cuenta
 import com.fiboanalyzer.vision.Origen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -54,11 +56,14 @@ class SemaforoFlotante(private val c: Context, private val alCerrar: () -> Unit)
         arrastrable()
         ventanas.addView(vista, lugar)
         ambito.launch { Tablero.estado.collect(::pintar) }
+        // La señal debe apagarse a su hora aunque no llegue ninguna imagen nueva.
+        ambito.launch { while (true) { delay(500); pintar(Tablero.estado.value) } }
     }
 
     private fun pintar(e: EstadoApp) {
         cuenta.text = "Cuenta: ${(e.lectura?.cuenta ?: Cuenta.DESCONOCIDA).texto}"
-        titulo.text = Dictamen.TITULO
+        titulo.text = Dictamen.titulo(e)
+        titulo.setTextColor(when (Dictamen.senal(e)?.accion) { Accion.SUBIR -> VERDE; Accion.BAJAR -> ROJO; else -> AMARILLO })
         motivo.text = Dictamen.motivo(e)
         detalle.text = Detalles.lineas(e).drop(1).joinToString("\n") { "${it.first}: ${it.second}" }
     }
@@ -82,12 +87,18 @@ class SemaforoFlotante(private val c: Context, private val alCerrar: () -> Unit)
         }
     }
 
-    companion object { const val MARCA = "FIBO ANALYZER"; private val AMARILLO = Color.rgb(242, 193, 78) }
+    companion object {
+        const val MARCA = "FIBO ANALYZER"; 
+        private val AMARILLO = Color.rgb(242, 193, 78)
+        // Tonos pálidos: si el semáforo sale en la imagen, el detector no los toma por velas.
+        private val VERDE = Color.rgb(130, 216, 150)
+        private val ROJO = Color.rgb(255, 160, 150)
+    }
 }
 
 object Detalles {
     fun lineas(e: EstadoApp): List<Pair<String, String>> = buildList {
-        val l = e.lectura; val a = e.analisis
+        val l = e.lectura; val a = e.decision?.fibonacci; val p = e.decision?.puntuacion
         add("Cuenta" to (l?.cuenta?.texto ?: "Desconocida"))
         add("Activo" to (l?.activo?.toString() ?: "—"))
         add("Velas de" to (l?.temporalidad?.etiqueta ?: "—"))
@@ -96,5 +107,13 @@ object Detalles {
         if (l != null && l.rechazos.size > 1) add("También" to l.rechazos.drop(1).joinToString("; ") { it.texto })
         add("Tendencia" to (a?.estructura?.tendencia?.name?.lowercase() ?: "—"))
         add("Retroceso" to (a?.profundidadCierre?.let { "%.1f %%".format(it * 100) } ?: "—"))
+        e.decision?.zona?.let { add("Zona" to it.texto) }
+        e.decision?.confirmaciones?.takeIf { it.isNotEmpty() }?.let { add("Confirma" to it.joinToString(", ")) }
+        if (p != null) {
+            add("Puntos" to "${p.total}/100")
+            add("Desglose" to "Fib ${p.fibonacci}, velas ${p.priceAction}, tend. ${p.tendencia}, estr. ${p.estructura}, S/R ${p.soporte}, ind. ${p.indicadores}, vol. ${p.volatilidad}, lect. ${p.reconocimiento}")
+            p.penalizaciones.forEach { add("Resta ${-it.second}" to it.first) }
+        }
+        Dictamen.senal(e)?.let { add("Señal" to "nº ${it.id} · ${Dictamen.hora(it.nacioMs)}") }
     }
 }
