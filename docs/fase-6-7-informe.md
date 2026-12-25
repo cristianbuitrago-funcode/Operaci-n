@@ -40,7 +40,7 @@ Se conservan la arquitectura, las funciones y la seguridad de las fases anterior
 
 ### Automáticas
 
-67 pruebas correctas: 37 del motor, 23 de lectura visual y 7 de detención. Incluyen tus dos capturas, que no se guardan en el repositorio. Sin ellas, las 2 pruebas de imágenes externas no comprueban nada.
+72 pruebas correctas: 38 del motor, 23 de lectura visual, 7 de detención y 4 del semáforo. Incluyen tus dos capturas, que no se guardan en el repositorio. Sin ellas, las 2 pruebas de imágenes externas no comprueban nada.
 
 | Prueba | Resultado |
 |---|---|
@@ -64,8 +64,10 @@ Allí apareció una señal cada 160 velas, aproximadamente. En velas de 1 minuto
 | Señal desde la imagen | SUBIR con 79 puntos, igual que el motor con los datos exactos. 62 velas leídas |
 | Semáforo encima del gráfico | La app no reconoció el activo y se quedó en NO OPERAR |
 | Salir de la app | Se detuvo en 1,4 segundos; el objetivo es 1 segundo |
-| Texto «Vence en… · válida hasta…» | No se veía: quedaba cortado. Corregido; **repetición en curso** |
-| La señal se apaga sola | Probado de forma automática; **en pantalla, en curso** |
+| Texto «Vence en… · válida hasta…» | Quedaba cortado. Corregido y visto en pantalla |
+| La señal se apaga sola | **No se vio en pantalla**: el emulador se cerró antes. Está cubierto por pruebas automáticas; compruébalo en tu teléfono |
+
+Tras esa prueba ajusté la hora límite: ahora es el cierre exacto de la vela siguiente, no una vela entera desde el aviso. Ese cambio solo tiene prueba automática.
 
 Este emulador tardó de 1 a 2 minutos por lectura. Ese tiempo no representa el de un teléfono.
 
@@ -104,7 +106,7 @@ Hazla en la **cuenta de práctica**, como acordamos para las pruebas iniciales.
 2. Abre un gráfico de velas con más de 50 visibles y un vencimiento de 1 minuto o más.
 3. Déjalo quieto. Es normal ver NO OPERAR durante horas.
 4. Con cada motivo nuevo, comprueba si coincide con lo que ves en el gráfico.
-5. Si aparece SUBIR o BAJAR, despliega el semáforo y haz una captura en ese momento.
+5. Si aparece SUBIR o BAJAR, despliega el semáforo y haz una captura en ese momento. Comprueba que se apaga a la hora indicada.
 6. Anota el precio de la señal y el de 1:00, 1:30, 3, 5, 10 y 15 minutos después.
 
 ## Archivos
@@ -118,4 +120,4 @@ Hazla en la **cuenta de práctica**, como acordamos para las pruebas iniciales.
 | `nucleo-vision/…/Lectura.kt`, `TextosPropios.kt` | Vencimiento con hora fija y nuevos textos del semáforo |
 | `app/…/ServicioAnalisis.kt`, `Estado.kt`, `SemaforoFlotante.kt`, `MainActivity.kt` | Señales, desglose y noticias |
 | `simulador/…/Grafico.kt` | Escenario con señal |
-| Pruebas | `MotorDecisionTest.kt` nuevo; `DeImagenAFibonacciTest.kt` ampliado |
+| Pruebas | `MotorDecisionTest.kt` y `DictamenTest.kt` nuevos; `DeImagenAFibonacciTest.kt` ampliado |

@@ -159,6 +159,11 @@ class MotorDecisionTest {
         nueva().let { emitir(it, 1, retroceso(114.4)); assertNull(it.vigente); assertEquals(Fin.VELA, it.ultimoFin) }
     }
 
+    @Test fun `caduca al cierre de la vela aunque se detecte tarde`() {
+        val g = GestorSenal(); emitir(g, 600_000 + 45_000) // A las 10:45, vela de 1 minuto.
+        assertEquals(660_000L, g.vigente!!.caducaMs)
+    }
+
     @Test fun `una sola senal por impulso`() {
         val g = GestorSenal()
         assertEquals(Accion.SUBIR, emitir(g).accion)

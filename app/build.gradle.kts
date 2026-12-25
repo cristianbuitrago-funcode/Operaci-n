@@ -38,6 +38,7 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
+    testImplementation(libs.junit)
     implementation(project(":captura"))
     implementation(project(":nucleo-analisis"))
     implementation(platform(libs.compose.bom))

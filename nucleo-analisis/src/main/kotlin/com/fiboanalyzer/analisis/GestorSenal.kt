@@ -32,8 +32,11 @@ class GestorSenal(private val alejamientoAtr: Double = 0.25) {
         if (usados.size > 200) usados.removeFirst()
         ultimoFin = null
         // Con hora fija, la compra se cierra antes de vencer: la señal no puede durar más que ese margen.
-        val vida = if (e.horaFija) minOf(e.temporalidadSeg, e.vencimientoSeg - 30) else e.temporalidadSeg
-        vigente = Senal(siguiente++, d.accion, d, contexto, precio, ahoraMs, ahoraMs + vida * 1000L)
+        // Las velas cierran en múltiplos exactos de su duración (10:31:00, 10:32:00…).
+        val duracion = e.temporalidadSeg * 1000L
+        val cierre = (ahoraMs / duracion + 1) * duracion
+        val caduca = if (e.horaFija) minOf(cierre, ahoraMs + (e.vencimientoSeg - 30) * 1000L) else cierre
+        vigente = Senal(siguiente++, d.accion, d, contexto, precio, ahoraMs, caduca)
         return d
     }
 
