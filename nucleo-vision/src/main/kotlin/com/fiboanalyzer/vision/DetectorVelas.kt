@@ -204,7 +204,9 @@ object DetectorVelas {
             if (sigue(x0 - 2 - lado until x0 - 2) && sigue(x1 + 3..x1 + 2 + lado)) return null
         }
         val cx = c.roundToInt()
-        fun hayMecha(y: Int) = (cx - 1..cx + 1).any { m[it, y] == clase }
+        // Una mecha de 1 o 2 píxeles repartida entre columnas pierde viveza: basta con que domine el color de su vela.
+        fun tenue(p: Int) = if (clase == SUBE) verde(p) - maxOf(rojo(p), azul(p)) > 40 else rojo(p) - maxOf(verde(p), azul(p)) > 40
+        fun hayMecha(y: Int) = (cx - 1..cx + 1).any { m[it, y] == clase || tenue(m.img[it, y]) }
         // Mecha: continua desde el cuerpo. Un salto fino solo vale si la mecha sigue después.
         fun recorrer(desde: Int, dir: Int): Int {
             var y = desde; var fin = desde

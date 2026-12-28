@@ -72,6 +72,28 @@ class ImagenesRealesTest {
         }
     }
 
+    @Test fun `tres pestanas abiertas y eje con numeros enteros`() {
+        fun t(v: String, cx: Int, cy: Int, an: Int, al: Int = 20) = Texto(v, Rect(((cx - an / 2) * 1.196).toInt(), ((cy - al / 2) * 1.196).toInt(), ((cx + an / 2) * 1.196).toInt(), ((cy + al / 2) * 1.196).toInt()))
+        val f = File(System.getenv("FIBO_IMAGENES") ?: return, "aapl.png"); assumeTrue(f.exists())
+        val b = ImageIO.read(f); val img = Imagen(b.width, b.height, b.getRGB(0, 0, b.width, b.height, null, 0, b.width))
+        val textos = listOf(t("Apple Inc.", 329, 41, 112, 28), t("Blitz", 293, 70, 39), t("EU 50", 587, 41, 67, 28), t("Blitz", 573, 70, 39), t("USD/JPY", 822, 41, 106, 28), t("Blitz", 788, 70, 39),
+        t("CUENTA DE PRÁCTICA", 1533, 74, 190), t("\$115.37", 1583, 43, 92, 26), t("VENCIM.", 1798, 155, 84), t("1 min", 1931, 155, 63, 24), t("INVERS.", 1795, 232, 78), t("\$1", 1948, 232, 28), t("BENEFICIO", 1804, 370, 97), t("\$1.83", 1794, 406, 76, 26), t("83%", 1921, 390, 86, 40),
+        t("345", 1698, 172, 33), t("344", 1698, 414, 33), t("343", 1698, 656, 33), t("Máx. 344.3200", 399, 328, 130), t("Mín. 342.7200", 228, 758, 126), t("343.7900", 1668, 478, 94, 24), t("00:31", 1440, 478, 48),
+        t("10:00", 270, 829, 48), t("10:30", 594, 829, 48), t("11:00", 917, 829, 48), t("11:30", 1241, 829, 48), t("12:01", 1564, 829, 48), t("1m", 505, 876, 30), t("1M", 616, 876, 26), t("1D", 786, 876, 24), t("2H", 956, 876, 24), t("1H", 1126, 876, 24), t("30m", 1296, 876, 38), t("15m", 1466, 876, 38), t("5m", 1636, 876, 28), t("28 Dec 11:43:29", 1860, 876, 157), t("CALL", 1876, 546, 100, 34), t("PUT", 1876, 736, 76, 34))
+        fun leer(x: List<Texto>) = LectorGrafico.leer(img, x, 42_209, semaforo = Rect(1094, 0, 1682, 313))
+        // El lector del teléfono puede fallar en alguno: ningún número suelto es imprescindible.
+        val numeros = listOf("345", "344", "343", "343.7900", "Máx. 344.3200", "Mín. 342.7200")
+        for (falta in listOf<String?>(null) + numeros) {
+            val l = leer(textos.filterNot { it.valor == falta })
+            org.junit.Assert.assertTrue("sin $falta: ${l.rechazos}", l.valida)
+            org.junit.Assert.assertEquals("no es USD/JPY, que está en otra pestaña", "APPLE INC.", l.activo!!.nombre)
+            org.junit.Assert.assertEquals("sin $falta", 344.32, l.cerradas.maxOf { it.maximo }, 0.02); org.junit.Assert.assertEquals("sin $falta", 343.79, l.precioActual!!, 0.02)
+        }
+        // Pestaña activa tapada: no se toma otra.
+        val tapada = leer(textos.filterNot { it.valor == "Apple Inc." })
+        org.junit.Assert.assertNull(tapada.activo); org.junit.Assert.assertTrue(Rechazo.SIN_ACTIVO in tapada.rechazos)
+    }
+
     @Test fun `dibujar lectura sobre imagenes reales`() {
         val dir = System.getenv("FIBO_IMAGENES")?.let(::File)
         assumeTrue("Sin FIBO_IMAGENES", dir?.isDirectory == true)

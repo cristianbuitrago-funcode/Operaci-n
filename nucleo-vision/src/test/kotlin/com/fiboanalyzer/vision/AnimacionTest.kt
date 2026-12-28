@@ -52,6 +52,18 @@ class AnimacionTest {
         }
     }
 
+    @Test fun `varias pestanas y eje entero`() {
+        val (c, v) = EscenaMovil.sesion(60, 5); val e = EscenaMovil(c + v[25], 24.0, 25)
+        fun p(n: String, x: Int) = listOf(Texto(n, Rect(x, 34, x + 125, 65)), Texto("Blitz", Rect(x, 72, x + 46, 96)))
+        val otras = p("EU 50", 660) + p("USD/JPY", 920)
+        val l = LectorGrafico.leer(e.imagen, e.textos(por = 10) + otras, 64_800)
+        assertTrue("${l.rechazos}", l.valida); assertEquals(Activo("OPENAI", true), l.activo)
+        assertEquals(e.velas.last().cierre * 10, l.precioActual!!, 0.05); assertTrue(errores(c.map { Vela(it.apertura * 10, it.maximo * 10, it.minimo * 10, it.cierre * 10) }, l.cerradas, 0, e.porPixel * 10).all { it < 4 })
+        // Sin la activa a la vista no se elige ninguna de las otras, aunque solo quede una.
+        val sin = e.textos().filterNot { it.valor.startsWith("OpenAI") }
+        assertNull(LectorGrafico.leer(e.imagen, sin + otras, 64_800).activo); assertNull(LectorGrafico.leer(e.imagen, sin + p("USD/JPY", 920), 64_800).activo)
+    }
+
     @Test fun `semaforo encima de las velas`() {
         val (c, v) = EscenaMovil.sesion(45, 2); val e = EscenaMovil(c + v[30], 33.0, 30)
         fun con(z: Rect): LecturaGrafico {

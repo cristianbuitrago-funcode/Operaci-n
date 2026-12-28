@@ -39,6 +39,7 @@ class EscenaMovil(val velas: List<Vela>, val paso: Double, val segundo: Int, pri
     private val precio = velas.last().cierre
 
     init {
+        rect(226.0, 0.0, 483.0, 128.0, Escena.rgb(43, 50, 66))
         for (p in rejilla) for (x in 130 until 2058 step 18) rect(x.toDouble(), y(p), x + 10.0, y(p) + 2, GRIS)
         for (i in marcas) for (y in 128 until 965 step 18) rect(x(i) - 1, y.toDouble(), x(i) + 1, y + 10.0, GRIS)
         for (y in 128 until 1012 step 14) rect(1643.0, y.toDouble(), 1645.0, y + 8.0, Escena.rgb(86, 91, 110))
@@ -75,12 +76,13 @@ class EscenaMovil(val velas: List<Vela>, val paso: Double, val segundo: Int, pri
     val imagen get() = Imagen(ANCHO, ALTO, px)
     fun px() = px.copyOf()
 
-    fun textos(vence: String = "1 min"): List<Texto> = buildList {
+    /** `por`: multiplica los precios escritos, para probar ejes con números enteros. */
+    fun textos(vence: String = "1 min", por: Int = 1): List<Texto> = buildList {
         fun t(v: String, cx: Double, cy: Double, an: Int, al: Int = 24) = add(Texto(v, Rect((cx - an / 2).toInt(), (cy - al / 2).toInt(), (cx + an / 2).toInt(), (cy + al / 2).toInt())))
         t("OpenAI (...", 396.0, 49.0, 137, 31); t("Blitz", 350.0, 84.0, 46); t("OTC", 275.0, 84.0, 40); t("CUENTA DE PRÁCTICA", 1834.0, 88.0, 228)
         t("VENCIM.", 2150.0, 185.0, 100); t(vence, 2302.0, 185.0, 92, 29); t("BENEFICIO", 2158.0, 442.0, 116); t("85%", 2299.0, 460.0, 101, 48)
-        for (p in rejilla) t("%.1f".format(java.util.Locale.US, p), 2022.0, y(p) - 14, 57)
-        t("%.6f".format(java.util.Locale.US, precio), 1981.0, floor(y(precio)), 144, 28); t("00:%02d".format(60 - segundo.coerceIn(1, 59)), x(velas.lastIndex) + 85, floor(y(precio)), 57)
+        for (p in rejilla) t((if (por == 1) "%.1f" else "%.0f").format(java.util.Locale.US, p * por), 2022.0, y(p) - 14, 57)
+        t("%.6f".format(java.util.Locale.US, precio * por), 1981.0, floor(y(precio)), 144, 28); t("00:%02d".format(60 - segundo.coerceIn(1, 59)), x(velas.lastIndex) + 85, floor(y(precio)), 57)
         for (i in marcas) { val m = horaVela / 60 - (velas.lastIndex - i); t("%02d:%02d".format(m / 60, m % 60), x(i), 991.0, 57) }
         t("1m", 604.0, 1048.0, 36); listOf("1M", "1D", "3H", "1H", "38m", "15m", "5m").forEachIndexed { i, r -> t(r, 737.0 + i * 203, 1048.0, 38) }
         if (digital) t("%.6f".format(java.util.Locale.US, precio + 0.0023).let { it.dropLast(3) + " " + it.takeLast(3) }, 2281.0, 329.0, 137, 29) // Precio de ejercicio "STR".

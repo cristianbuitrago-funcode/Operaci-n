@@ -14,7 +14,7 @@ object LectorGrafico {
         if (negra == 1.0) return LecturaGrafico(listOf(Rechazo.IMAGEN_NEGRA))
         val rechazos = mutableListOf<Rechazo>()
         val cuenta = LectorTextos.cuenta(textos) // Informativa: no bloquea en ningún caso.
-        val activo = LectorTextos.activo(textos) ?: null.also { rechazos += Rechazo.SIN_ACTIVO }
+        val activo = (if (img.ancho > img.alto && LectorTextos.hayPestanas(textos)) LectorTextos.activoDePestana(textos) { resaltada(img, it) } else LectorTextos.activo(textos)) ?: null.also { rechazos += Rechazo.SIN_ACTIVO }
         val vence = LectorTextos.vencimiento(textos, ahoraSeg)
             ?: usuario.vencimientoSeg?.takeUnless { LectorTextos.hayRotuloVencimiento(textos) }?.let { Vencimiento(LectorTextos.texto(it), it, Origen.USUARIO) }
             ?: null.also { rechazos += Rechazo.SIN_VENCIMIENTO }
@@ -53,6 +53,14 @@ object LectorGrafico {
         if (rangoMedio == null || rangoMedio / escala.porPixel < ATR_MINIMO_PX) rechazos += Rechazo.POCA_PRECISION
 
         return base.copy(temporalidad = temporalidad, cerradas = cerradas, precisionPrecio = escala.porPixel * 1.5, precioActual = escala.precioActual ?: y?.let(escala::precio))
+    }
+
+    /** La pestaña activa tiene un fondo más claro que el resto de la barra superior. */
+    private fun resaltada(img: Imagen, nombre: Rect): Boolean {
+        val y = (nombre.y0 - nombre.alto / 3).coerceIn(0, img.alto - 1)
+        fun fondo(xs: IntRange) = xs.map { x -> img[x, y].let { rojo(it) + verde(it) + azul(it) } / 6 }.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key * 6
+        val barra = fondo(0 until img.ancho)
+        return fondo(nombre.x0.coerceIn(0, img.ancho - 1)..nombre.x1.coerceIn(0, img.ancho - 1)) - barra in 24..150
     }
 
     /** En el móvil, cada número del eje va encima de su línea de cuadrícula. Devuelve la altura de esa línea, o null si no se ve. */

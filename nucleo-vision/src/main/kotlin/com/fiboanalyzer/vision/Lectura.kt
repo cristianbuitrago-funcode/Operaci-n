@@ -39,7 +39,7 @@ enum class Rechazo(val codigo: String, val texto: String) {
     SIN_VELAS("V03", "No veo bien las velas: aparta el semáforo o aleja el gráfico"),
     SEMAFORO_ENCIMA("V03", "Aparta el semáforo: tapa las últimas velas"),
     SIN_ESCALA("V03", "No se pudo leer la escala de precios"),
-    SIN_ACTIVO("V03", "Activo no identificado"),
+    SIN_ACTIVO("V03", "No veo el activo: aparta el semáforo de su pestaña"),
     SIN_TEMPORALIDAD("V03", "Temporalidad no identificada: indícala en la app"),
     TEMPORALIDAD_CONTRADICTORIA("V03", "La temporalidad no coincide con el eje de tiempo"),
     SIN_VENCIMIENTO("V04", "Vencimiento no identificado"),

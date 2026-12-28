@@ -1,6 +1,6 @@
 # Fibo Analyzer: informe de las fases 6 y 7
 
-Versión de prueba 0.3.3. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
+Versión de prueba 0.3.4. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
 
 > **Ninguna señal está validada.** Las pruebas demuestran que el programa aplica las reglas acordadas, **no que las reglas ganen dinero**. La puntuación mide calidad técnica, no probabilidad de ganar.
 
@@ -40,7 +40,7 @@ Se conservan la arquitectura, las funciones y la seguridad de las fases anterior
 
 ### Automáticas
 
-85 pruebas correctas: 38 del motor, 34 de lectura visual, 8 de captura y detención y 5 del semáforo. Incluyen tus cuatro capturas, que no se guardan en el repositorio. Sin ellas, las 4 pruebas de imágenes externas no comprueban nada.
+87 pruebas correctas: 38 del motor, 36 de lectura visual, 8 de captura y detención y 5 del semáforo. Incluyen tus cinco capturas, que no se guardan en el repositorio. Sin ellas, las 5 pruebas de imágenes externas no comprueban nada.
 
 | Prueba | Resultado |
 |---|---|
@@ -93,6 +93,21 @@ En la captura de USD/JPY, la app solo conservaba 5 velas de 116 y perdía el má
 - **Gráfico en movimiento, ahora con velas grises:** 32 simulaciones de 3 minutos, ningún cambio de aviso tras confirmar, 8 imágenes en duda y un error máximo de 3,5 píxeles.
 
 **Falta comprobarlo en el teléfono.**
+
+### Corrección 0.3.4: activo equivocado y ejes con números enteros
+
+En la captura de Apple había tres pestañas abiertas. La app tomaba USD/JPY, que estaba en otra pestaña, y no aceptaba los números 345, 344 y 343 del eje.
+
+| Causa | Corrección |
+|---|---|
+| Se elegía el único nombre de la lista conocida, aunque su pestaña no fuera la activa | En horizontal solo vale la pestaña resaltada. Si no se ve, no se elige otra: NO OPERAR |
+| Solo se admitían precios con decimales | Se admiten enteros a la derecha del gráfico, si quedan alineados |
+| El máximo o el mínimo podían pertenecer a una vela no leída y desviar la escala | La escala sale del eje. Los rótulos solo comprueban; si no hay eje, deben coincidir a 1,5 píxeles con el precio |
+| Se perdían mechas muy finas, de color apagado | Se reconocen por el color dominante |
+
+**Importante:** en las versiones anteriores, con varias pestañas abiertas, el nombre del activo mostrado podía no ser el del gráfico. No uses esos resultados.
+
+Con la captura real, la lectura sigue siendo correcta aunque falte cualquiera de los seis números. Los textos se transcribieron a mano. **Falta comprobarlo en el teléfono.**
 
 ### Control en mercado aleatorio
 
@@ -147,7 +162,7 @@ El informe aprobado no detallaba estos puntos. Los concreté así y son valores 
 
 Hazla en la **cuenta de práctica**, como acordamos para las pruebas iniciales.
 
-1. Instala la 0.3.3 encima de la anterior.
+1. Instala la 0.3.4 encima de la anterior.
 2. Abre un gráfico de velas con más de 50 visibles y un vencimiento de 1 minuto o más.
 3. Déjalo quieto. Es normal ver NO OPERAR durante horas.
 4. Con cada motivo nuevo, comprueba si coincide con lo que ves en el gráfico.

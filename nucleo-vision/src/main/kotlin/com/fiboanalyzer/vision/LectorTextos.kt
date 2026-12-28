@@ -46,10 +46,29 @@ object LectorTextos {
 
     private val TIPOS = setOf("BINARY", "BINARIA", "BINARIAS", "DIGITAL", "DIGITALES", "BLITZ", "TURBO")
 
+    /**
+     * Con la barra de pestañas a la vista (móvil en horizontal) solo vale la resaltada: las demás son otros gráficos.
+     * Si no se ve ninguna resaltada, por ejemplo porque el semáforo la tapa, no se elige otra.
+     */
+    fun activoDePestana(textos: List<Texto>, resaltada: (Rect) -> Boolean): Activo? {
+        val nombre = textos.filter { plano(it.valor) in TIPOS }.mapNotNull { encima(textos, it) }.filter { resaltada(it.caja) }.singleOrNull() ?: return null
+        val t = plano(nombre.valor)
+        val insignia = textos.any { plano(it.valor) == "OTC" && nombre.caja.x0 - it.caja.x1 in -5..3 * nombre.caja.alto && abs(it.caja.cy - nombre.caja.cy) < 2.5 * nombre.caja.alto }
+        val base = t.substringBefore("(").trim()
+        val a = unActivo(t) ?: Activo(base, OTC.containsMatchIn(t)).takeIf { base.length >= 3 && base.first().isLetter() && base.none { it == '$' || it == '%' || it == ':' } }
+        return a?.copy(otc = a.otc || insignia)
+    }
+
+    fun hayPestanas(textos: List<Texto>) = textos.any { plano(it.valor) in TIPOS && encima(textos, it) != null }
+
+    /** Texto situado justo encima de `tipo` y alineado con él por la izquierda. */
+    private fun encima(textos: List<Texto>, tipo: Texto) = textos.filter {
+        abs(it.caja.x0 - tipo.caja.x0) <= tipo.caja.alto && tipo.caja.cy - it.caja.cy in 0.5 * tipo.caja.alto..3.0 * tipo.caja.alto
+    }.singleOrNull()
+
     /** Activo que no está en la lista: el nombre va justo encima del tipo de opción. Un nombre cortado sin paréntesis no se adivina. */
     private fun dePestana(textos: List<Texto>): List<Activo> = textos.filter { plano(it.valor) in TIPOS }.mapNotNull { tipo ->
-        val t = textos.filter { abs(it.caja.x0 - tipo.caja.x0) <= tipo.caja.alto && tipo.caja.cy - it.caja.cy in 0.5 * tipo.caja.alto..3.0 * tipo.caja.alto }
-            .singleOrNull()?.let { plano(it.valor) } ?: return@mapNotNull null
+        val t = encima(textos, tipo)?.let { plano(it.valor) } ?: return@mapNotNull null
         val base = t.substringBefore("(").trim()
         if ('(' !in t && ('…' in t || ".." in t)) return@mapNotNull null
         if (base.length < 3 || !base.first().isLetter() || base.any { !it.isLetterOrDigit() && it !in " .&'-/" }) return@mapNotNull null
@@ -99,6 +118,7 @@ object LectorTextos {
 
     // --- Escala de precio ---------------------------------------------------------------------
 
+    private val ENTERO = Regex("""\d{1,6}""")
     private val PRECIO = Regex("""\d{1,6}[.,]\d{1,8}""")
 
     class Escala(private val recta: Recta, val puntos: Int, val precioActual: Double?, val yActual: Double?) {
@@ -121,7 +141,9 @@ object LectorTextos {
         for (t in textos) {
             val p = plano(t.valor)
             if ('%' in p || '$' in p || ':' in p) continue
-            val v = PRECIO.findAll(p.replace(" ", "")).singleOrNull()?.value?.replace(',', '.')?.toDoubleOrNull() ?: continue
+            // Un número entero ("345") solo puede ser del eje si está a la derecha del gráfico; la alineación decide después.
+            val entero = ENTERO.matches(p) && t.caja.x0 > derecha
+            val v = (if (entero) p else PRECIO.findAll(p.replace(" ", "")).singleOrNull()?.value)?.replace(',', '.')?.toDoubleOrNull() ?: continue
             when {
                 Regex("""^(HIGH|MAX|ALTO|MAXIMO)\b""").containsMatchIn(p) -> puntos += P(arriba, v, false)
                 Regex("""^(LOW|MIN|BAJO|MINIMO)\b""").containsMatchIn(p) -> puntos += P(abajo, v, false)
@@ -134,8 +156,10 @@ object LectorTextos {
         if (columna != null) delEje.removeAll { it.first.caja.x0 > columna }
         fun decimalesDe(v: Double) = v.toBigDecimal().stripTrailingZeros().scale()
         // La etiqueta del precio actual, con más decimales, va centrada en su propia línea; las del eje, encima de la suya.
+        // Si todas tienen los mismos decimales, el precio actual no se ha leído y todas son del eje.
         val masDecimales = delEje.maxOfOrNull { decimalesDe(it.second) }
-        val lineas = delEje.filter { decimalesDe(it.second) < masDecimales!! }.associate { it.first to lineaBajo(it.first.caja) }
+        val soloEje = delEje.all { decimalesDe(it.second) == masDecimales }
+        val lineas = delEje.filter { soloEje || decimalesDe(it.second) < masDecimales!! }.associate { it.first to lineaBajo(it.first.caja) }
         // Solo cuenta si todos los números están a la misma distancia de su línea: una coincidencia suelta desplazaría la escala.
         val distancias = lineas.map { (t, y) -> y?.minus(t.caja.cy) }.filterNotNull()
         val fiables = distancias.size >= 2 && distancias.max() - distancias.min() <= 3
@@ -150,7 +174,13 @@ object LectorTextos {
         }
         // Tres valores distintos y separados: dos etiquetas casi juntas no sirven como comprobación.
         if (mejor.map { it.v }.distinct().size < 3 || mejor.maxOf { it.y } - mejor.minOf { it.y } < 40) return null
-        val recta = Recta.ajustar(mejor.map { it.y }, mejor.map { it.v }) ?: return null
+        // Los rótulos de máximo y mínimo solo comprueban: su vela puede estar tapada o desvanecida en el borde. La escala sale del eje.
+        val delEjeBuenos = mejor.filter { it.eje }
+        val bastaElEje = delEjeBuenos.map { it.v }.distinct().size >= 2 && delEjeBuenos.maxOf { it.y } - delEjeBuenos.minOf { it.y } >= 40
+        val base = if (bastaElEje) delEjeBuenos else mejor
+        val recta = Recta.ajustar(base.map { it.y }, base.map { it.v }) ?: return null
+        // Sin números del eje, los rótulos tienen que coincidir casi exactamente con el precio actual.
+        if (!bastaElEje && base.any { abs((it.v - recta.origen) / recta.pendiente - it.y) > 1.5 }) return null
         sobreLaLinea(textos, puntos.filter { it.eje }.map { it.y to it.v }, recta)?.let { return it }
         // El precio actual lleva más decimales que el eje.
         val decimales = { x: P -> x.v.toBigDecimal().stripTrailingZeros().scale() }
