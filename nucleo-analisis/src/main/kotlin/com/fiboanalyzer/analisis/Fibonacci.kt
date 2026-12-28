@@ -60,6 +60,7 @@ enum class Bloqueo(val codigo: String, val texto: String) {
     EXIGENCIA_PROFUNDA("ZONA", "Zona profunda: falta confirmación más clara"),
     PUNTUACION("PUNTOS", "Calidad técnica insuficiente"),
     IMPULSO_USADO("UNA", "Ya hubo una señal en este impulso"),
+    SENAL_RECIENTE("UNA", "Ya hubo una señal parecida hace poco"),
 }
 
 data class AnalisisFibonacci(

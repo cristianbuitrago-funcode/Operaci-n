@@ -27,7 +27,7 @@ class DictamenTest {
     @Test fun `senal vigente con sus avisos`() {
         assertEquals("SUBIR (CALL)", Dictamen.titulo(estado())); assertEquals("BAJAR (PUT)", Dictamen.titulo(estado(Accion.BAJAR)))
         val m = Dictamen.motivo(estado())
-        for (x in listOf("79/100", "SIN VALIDAR", "no probabilidad de ganar", "Vence en 5:00", "válida hasta")) assertTrue(m, x in m)
+        for (x in listOf("Fibonacci", "79/100", "SIN VALIDAR", "no probabilidad de ganar", "Vence en 5:00", "válida hasta")) assertTrue(m, x in m)
     }
 
     @Test fun `se apaga sola al cumplirse la hora, sin imagenes nuevas`() {

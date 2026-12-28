@@ -57,7 +57,7 @@ object Dictamen {
         val d = e.decision
         senal(e)?.let { s ->
             val vence = l?.vencimiento?.etiqueta ?: "—"
-            return "${s.decision.puntuacion!!.total}/100 · SIN VALIDAR\n$AVISO\nVence en $vence · válida hasta ${hora(s.caducaMs)}"
+            return "${s.decision.estrategia.texto}\n${s.decision.puntuacion!!.total}/100 · SIN VALIDAR\n$AVISO\nVence en $vence · válida hasta ${hora(s.caducaMs)}"
         }
         return when {
             e.fase == Fase.DETENIDO || e.fase == Fase.VERIFICANDO -> e.motivo

@@ -20,4 +20,7 @@ data class ParametrosDecision(
     val minimoPriceAction: Int = 12,
     val margenSoporteAtr: Double = 0.5,
     val rupturaClaraAtr: Double = 0.25,
+    val complementarias: ParametrosComplementarias = ParametrosComplementarias(),
+    /** Permite medir cada estrategia por separado. Fibonacci siempre se analiza. */
+    val estrategias: Set<Estrategia> = Estrategia.entries.toSet(),
 )

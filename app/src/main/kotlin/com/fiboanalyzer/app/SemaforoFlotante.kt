@@ -111,10 +111,12 @@ object Detalles {
         add("Tendencia" to (a?.estructura?.tendencia?.name?.lowercase() ?: "—"))
         add("Retroceso al cierre" to (a?.profundidadCierre?.let { "%.1f %%".format(it * 100) } ?: "—"))
         e.decision?.zona?.let { add("Zona" to it.texto) }
+        e.decision?.takeIf { it.puntuacion != null }?.let { add("Estrategia" to it.estrategia.texto) }
+        e.decision?.revisadas?.forEach { (k, v) -> add(k.texto to v) }
         e.decision?.confirmaciones?.takeIf { it.isNotEmpty() }?.let { add("Confirma" to it.joinToString(", ")) }
         if (p != null) {
             add("Puntos" to "${p.total}/100")
-            add("Desglose" to "Fib ${p.fibonacci}, velas ${p.priceAction}, tend. ${p.tendencia}, estr. ${p.estructura}, S/R ${p.soporte}, ind. ${p.indicadores}, vol. ${p.volatilidad}, lect. ${p.reconocimiento}")
+            add("Desglose" to "${e.decision.estrategia.base} ${p.fibonacci}, velas ${p.priceAction}, tend. ${p.tendencia}, estr. ${p.estructura}, S/R ${p.soporte}, ind. ${p.indicadores}, vol. ${p.volatilidad}, lect. ${p.reconocimiento}")
             p.penalizaciones.forEach { add("Resta ${-it.second}" to it.first) }
         }
         Dictamen.senal(e)?.let { add("Señal" to "nº ${it.id} · ${Dictamen.hora(it.nacioMs)}") }

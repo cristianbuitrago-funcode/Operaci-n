@@ -1,6 +1,6 @@
 # Fibo Analyzer: informe de las fases 6 y 7
 
-Versión de prueba 0.3.4. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
+Versión de prueba 0.4.0. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
 
 > **Ninguna señal está validada.** Las pruebas demuestran que el programa aplica las reglas acordadas, **no que las reglas ganen dinero**. La puntuación mide calidad técnica, no probabilidad de ganar.
 
@@ -23,6 +23,21 @@ Versión de prueba 0.3.4. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
 - Semáforo con acción, puntos, vencimiento y hora límite. Al tocarlo muestra zona, confirmaciones y desglose.
 - Pausa por noticias que marcas tú: 30 minutos antes y 30 después.
 
+**Estrategias complementarias (0.4.0, a petición del usuario)**
+
+Fibonacci sigue siendo la principal y sus reglas no cambian. Las otras solo se consultan donde él no puede trazar nada útil. Si encontró su zona y la rechazó, o hay un bloqueo de noticias, vencimiento, vela anómala o falta de velas, se mantiene NO OPERAR.
+
+| Mercado | Estrategia | Condiciones |
+|---|---|---|
+| Tendencia con retroceso válido | Fibonacci | Las ya aprobadas |
+| Tendencia sin zona de Fibonacci | Medias exponenciales de 9 y 21 | Medias ordenadas e inclinadas a favor durante 5 velas, retroceso hasta la de 9, cierre que la recupera y vela de confirmación |
+| Lateral | Rebote en rango | Dos reacciones previas en cada extremo, altura de 3 ATR, RSI de 45 o menos en el suelo (55 o más en el techo), llegada sin fuerza y vela de confirmación |
+
+- Mismo umbral de 75 puntos y mismos avisos. El semáforo dice qué estrategia da la señal y los detalles explican por qué se descartó la otra.
+- Medias y rango no repiten dirección durante diez velas en el mismo activo.
+- No se añaden MACD ni estocástico: repiten información de las medias y del RSI (Indicadores, p. 4, 16–18, 20, 28).
+- Los valores numéricos son iniciales y **no están validados**.
+
 Se conservan la arquitectura, las funciones y la seguridad de las fases anteriores: sin internet, sin accesibilidad y sin tocar IQ Option.
 
 ## Reglas de bloqueo
@@ -40,7 +55,7 @@ Se conservan la arquitectura, las funciones y la seguridad de las fases anterior
 
 ### Automáticas
 
-87 pruebas correctas: 38 del motor, 36 de lectura visual, 8 de captura y detención y 5 del semáforo. Incluyen tus cinco capturas, que no se guardan en el repositorio. Sin ellas, las 5 pruebas de imágenes externas no comprueban nada.
+94 pruebas correctas: 44 del motor, 37 de lectura visual, 8 de captura y detención y 5 del semáforo. Incluyen tus cinco capturas, que no se guardan en el repositorio. Sin ellas, las 5 pruebas de imágenes externas no comprueban nada.
 
 | Prueba | Resultado |
 |---|---|
@@ -109,13 +124,27 @@ En la captura de Apple había tres pestañas abiertas. La app tomaba USD/JPY, qu
 
 Con la captura real, la lectura sigue siendo correcta aunque falte cualquiera de los seis números. Los textos se transcribieron a mano. **Falta comprobarlo en el teléfono.**
 
+### Estrategias complementarias (0.4.0)
+
+En 649.200 velas aleatorias, donde nadie puede acertar más de la mitad:
+
+| Estrategia | Señales | Acierto a 1 vela | Acierto a 5 velas |
+|---|---|---|---|
+| Fibonacci | 4.032 | 50,9 % | 49,7 % |
+| Medias | 8.056 | 50,0 % | 49,9 % |
+| Rango | 566 | 50,7 % | 50,0 % |
+
+- Con las tres, aparece una señal cada 51 velas de media; solo con Fibonacci, una cada 161. **Más señales no significa mejores señales.**
+- Desde la imagen se obtuvieron 58 de 60 señales de medias y 40 de 40 de rango. Ninguna salió en dirección contraria.
+- La fase 11 debe medir cada estrategia por separado y retirar la que no aporte.
+
 ### Control en mercado aleatorio
 
 649.200 velas al azar por ronda, tres rondas y unas 4.000 señales en cada una. El acierto quedó entre el **49 y el 51 %** en todos los plazos.
 
 Es lo que debe ocurrir: en un mercado al azar nadie puede acertar más. Confirma que el motor no usa información futura. **No dice nada sobre su acierto en IQ Option.** Con un pago del 85 % hace falta superar el 54,05 % solo para no perder.
 
-Allí apareció una señal cada 160 velas, aproximadamente. En velas de 1 minuto serían 2 o 3 horas de media; en un mercado real puede variar mucho.
+Solo con Fibonacci, allí apareció una señal cada 160 velas, aproximadamente. En velas de 1 minuto serían 2 o 3 horas de media; en un mercado real puede variar mucho.
 
 ### Emulador Android 14
 
@@ -162,7 +191,7 @@ El informe aprobado no detallaba estos puntos. Los concreté así y son valores 
 
 Hazla en la **cuenta de práctica**, como acordamos para las pruebas iniciales.
 
-1. Instala la 0.3.4 encima de la anterior.
+1. Instala la 0.4.0 encima de la anterior.
 2. Abre un gráfico de velas con más de 50 visibles y un vencimiento de 1 minuto o más.
 3. Déjalo quieto. Es normal ver NO OPERAR durante horas.
 4. Con cada motivo nuevo, comprueba si coincide con lo que ves en el gráfico.

@@ -183,8 +183,9 @@ class MotorDecisionTest {
             assertEquals(a.accion == Accion.SUBIR, b.accion == Accion.BAJAR)
             if (a.accion != Accion.NO_OPERAR) {
                 senales++
-                assertTrue(a.bloqueos.isEmpty() && a.puntuacion!!.total >= 75 && a.zona!!.admiteConfirmacion)
-                assertEquals(a.accion == Accion.SUBIR, a.fibonacci.impulso!!.direccion == Direccion.ALCISTA)
+                assertTrue(a.bloqueos.isEmpty() && a.puntuacion!!.total >= 75 && (a.estrategia != Estrategia.FIBONACCI || a.zona!!.admiteConfirmacion))
+                assertEquals(a.estrategia, b.estrategia)
+                if (a.estrategia == Estrategia.FIBONACCI) assertEquals(a.accion == Accion.SUBIR, a.fibonacci.impulso!!.direccion == Direccion.ALCISTA)
             } else assertTrue("NO OPERAR siempre explica el motivo", a.bloqueos.isNotEmpty())
         }
         assertTrue("$senales", senales > 0)
@@ -200,19 +201,25 @@ class MotorDecisionTest {
         val r = IntStream.range(0, 1200).parallel().mapToObj { s ->
             val z = java.util.SplittableRandom(s * 7919L + 4242); var p = 1000.0
             val v = List(620) { val a = p; var mx = p; var mn = p; repeat(30) { p += z.nextGaussian() * 0.1; mx = maxOf(mx, p); mn = minOf(mn, p) }; Vela(a, mx, mn, p) }
-            val g = GestorSenal(); val n = IntArray(8)
+            val g = GestorSenal(); val n = IntArray(8); val porEstrategia = IntArray(9)
             for (t in 60..600) {
                 val d = g.nuevaVela(motor.decidir(v.subList(maxOf(0, t - 120), t), minuto), "x", "x", minuto, t * 60_000L, v[t - 1].cierre)
                 if (d.accion == Accion.NO_OPERAR) continue
                 n[0]++; val x = d.puntuacion!!.penalizaciones; if (x.isEmpty()) n[6]++; if (x.any { "Media" in it.first }) n[7]++
+                val k0 = d.estrategia.ordinal * 3; porEstrategia[k0]++; for ((j, h) in listOf(1, 5).withIndex()) if ((v[t - 1 + h].cierre > v[t - 1].cierre) == (d.accion == Accion.SUBIR)) porEstrategia[k0 + 1 + j]++
                 horizontes.forEachIndexed { k, h -> if ((v[t - 1 + h].cierre > v[t - 1].cierre) == (d.accion == Accion.SUBIR)) n[k + 1]++ }
             }
-            n
+            n + porEstrategia
         }.toList()
         val n = r.sumOf { it[0] }
         println("Aleatorio: ${1200 * 541} velas, $n señales (1 cada ${1200 * 541 / maxOf(n, 1)}); acierto " +
             horizontes.indices.joinToString { k -> "${horizontes[k]} velas: %.1f %%".format(100.0 * r.sumOf { it[k + 1] } / n) })
         println("Aleatorio: señales sin restas ${r.sumOf { it[6] }}, con media y RSI en contra ${r.sumOf { it[7] }}")
+        for (x in Estrategia.entries) { val k = 8 + x.ordinal * 3; val m = r.sumOf { it[k] }
+            println("Aleatorio ${x.name}: $m señales; acierto 1 vela %.1f %%, 5 velas %.1f %%".format(100.0 * r.sumOf { it[k + 1] } / m, 100.0 * r.sumOf { it[k + 2] } / m))
+            assertTrue("$x $m", m > 100)
+            for (j in 1..2) assertEquals("$x", 0.5, r.sumOf { it[k + j] }.toDouble() / m, 4.0 * 0.5 / sqrt(m.toDouble()))
+        }
         assertTrue(r.sumOf { it[6] } > 0)
         assertTrue("$n", n > 300)
         for (k in horizontes.indices) assertEquals(0.5, r.sumOf { it[k + 1] }.toDouble() / n, 4.0 * 0.5 / sqrt(n.toDouble()))

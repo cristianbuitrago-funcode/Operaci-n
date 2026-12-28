@@ -62,6 +62,28 @@ class DeImagenAFibonacciTest {
         assertTrue("$perdidas $inventadas", perdidas + inventadas <= n * 5 / 100)
     }
 
+    @Test fun `medias y rango - misma decision desde la imagen`() {
+        val motor = MotorDecision(); val e0 = Entorno(60, 60)
+        for (x in listOf(com.fiboanalyzer.analisis.Estrategia.MEDIAS, com.fiboanalyzer.analisis.Estrategia.RANGO)) {
+            var n = 0; var iguales = 0; var perdidas = 0; var opuestas = 0
+            for (s in 1..60_000) {
+                if (n >= 60) break
+                val z = java.util.SplittableRandom(s * 7919L); var p = 100.0
+                val v = List(66) { val a = p; var mx = p; var mn = p; repeat(30) { p += z.nextGaussian() * 0.1; mx = maxOf(mx, p); mn = minOf(mn, p) }; Vela(a, mx, mn, p) }
+                val real = motor.decidir(v.dropLast(1), e0)
+                if (real.accion == Accion.NO_OPERAR || real.estrategia != x) continue
+                val e = Escena(v, paso = 14, cuerpo = 9).dibujar()
+                val l = LectorGrafico.leer(e.imagen, e.textos(), 36_000)
+                if (!l.valida || l.cerradas.size != v.size - 1) continue
+                n++
+                val leida = motor.decidir(l.cerradas, e0.copy(errorPrecio = l.precisionPrecio)).accion
+                when (leida) { real.accion -> iguales++; Accion.NO_OPERAR -> perdidas++; else -> opuestas++ }
+            }
+            println("Imagen→Decisión ${x.name}: $n con señal; iguales $iguales, no emitidas $perdidas, opuestas $opuestas")
+            assertTrue("$n", n >= 40); assertEquals(0, opuestas); assertTrue("$perdidas de $n", perdidas * 4 <= n)
+        }
+    }
+
     @Test fun `200 graficos - mismo impulso y zona desde la imagen`() {
         val motor = MotorFibonacci()
         var comparados = 0; var conImpulso = 0; var zonaDistinta = 0; var bloqueoDistinto = 0; var impulsoDistinto = 0; var peor = 0.0

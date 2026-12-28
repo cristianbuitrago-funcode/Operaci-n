@@ -6,6 +6,7 @@ enum class Accion(val texto: String) { SUBIR("SUBIR"), BAJAR("BAJAR"), NO_OPERAR
 
 /** Puntos por componente. Miden calidad técnica: NO son una probabilidad de ganar. */
 data class Puntuacion(
+    /** Calidad de la estrategia principal de la señal: Fibonacci, medias o rango. Hasta 25. */
     val fibonacci: Int, val priceAction: Int, val tendencia: Int, val estructura: Int, val soporte: Int,
     val indicadores: Int, val volatilidad: Int, val reconocimiento: Int, val penalizaciones: List<Pair<String, Int>>,
 ) {
@@ -31,6 +32,9 @@ data class Decision(
     val puntuacion: Puntuacion? = null,
     val zona: ZonaFib? = null,
     val confirmaciones: List<String> = emptyList(),
+    val estrategia: Estrategia = Estrategia.FIBONACCI,
+    /** Por qué no dieron señal las estrategias complementarias que se consultaron. */
+    val revisadas: Map<Estrategia, String> = emptyMap(),
 )
 
 /**
@@ -40,7 +44,43 @@ data class Decision(
 class MotorDecision(private val p: ParametrosDecision = ParametrosDecision()) {
     private val fibonacci = MotorFibonacci(p.fibonacci)
 
+    private val otras = Complementarias(p.complementarias, p.margenSoporteAtr)
+
     fun decidir(velas: List<Vela>, e: Entorno): Decision {
+        val d = conFibonacci(velas, e)
+        // Solo donde Fibonacci no tiene nada que trazar. Si encontró su zona y la rechazó, o hay cualquier otro bloqueo, se respeta.
+        val estrategia = when {
+            d.accion != Accion.NO_OPERAR || d.bloqueos.isEmpty() -> null
+            d.bloqueos.all { it == Bloqueo.LATERAL } -> Estrategia.RANGO
+            d.bloqueos.all { it == Bloqueo.SIN_IMPULSO || it == Bloqueo.TARDIO || it == Bloqueo.FUERA_DE_ZONA } -> Estrategia.MEDIAS
+            else -> null
+        }?.takeIf { it in p.estrategias } ?: return d
+        val est = d.fibonacci.estructura ?: return d
+        val atr = d.fibonacci.atrActual ?: return d
+        fun mirar(dir: Direccion): Propuesta {
+            val baja = dir == Direccion.BAJISTA
+            val v = if (baja) velas.map { it.reflejada() } else velas
+            val piv = if (baja) est.pivotes.map { it.copy(precio = -it.precio, esMaximo = !it.esMaximo) } else est.pivotes
+            return if (estrategia == Estrategia.RANGO) otras.rango(v, piv, atr, e.errorPrecio, dir)
+                else otras.medias(v, piv, est.secuencias, atr, e.errorPrecio, dir)
+        }
+        val lados = when (est.tendencia) {
+            Tendencia.ALCISTA -> listOf(Direccion.ALCISTA)
+            Tendencia.BAJISTA -> listOf(Direccion.BAJISTA)
+            Tendencia.LATERAL -> Direccion.entries
+        }
+        val vistas = lados.map { it to mirar(it) }
+        fun nada(motivo: String) = d.copy(revisadas = mapOf(estrategia to motivo))
+        val buenas = vistas.filter { it.second.puntos != null }
+        // Sin propuesta se explica el lado que más cerca estuvo: el que ya había llegado a su extremo.
+        if (buenas.isEmpty()) return nada(vistas.map { it.second.motivo }.let { m -> m.firstOrNull { it != "el precio no está en un extremo" } ?: m.first() })
+        if (buenas.size > 1) return nada("señales contradictorias")
+        val (dir, x) = buenas.single(); val puntos = x.puntos!!
+        if (puntos.total < p.umbral || puntos.fibonacci < p.minimoFibonacci || puntos.priceAction < p.minimoPriceAction) return nada("calidad insuficiente (${puntos.total}/100)")
+        return Decision(if (dir == Direccion.ALCISTA) Accion.SUBIR else Accion.BAJAR, d.fibonacci, emptyList(), puntos, null, x.textos, estrategia)
+    }
+
+    private fun conFibonacci(velas: List<Vela>, e: Entorno): Decision {
         val f = fibonacci.analizar(velas)
         val externos = buildList {
             if (if (e.horaFija) e.vencimientoSeg !in 60..900 else e.vencimientoSeg !in VENCIMIENTOS) add(Bloqueo.VENCIMIENTO)
