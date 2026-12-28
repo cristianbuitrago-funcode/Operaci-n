@@ -1,6 +1,6 @@
 # Fibo Analyzer: informe de las fases 6 y 7
 
-Versión de prueba 0.3.1. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
+Versión de prueba 0.3.2. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
 
 > **Ninguna señal está validada.** Las pruebas demuestran que el programa aplica las reglas acordadas, **no que las reglas ganen dinero**. La puntuación mide calidad técnica, no probabilidad de ganar.
 
@@ -40,7 +40,7 @@ Se conservan la arquitectura, las funciones y la seguridad de las fases anterior
 
 ### Automáticas
 
-80 pruebas correctas: 38 del motor, 30 de lectura visual, 7 de detención y 5 del semáforo. Incluyen tus dos capturas, que no se guardan en el repositorio. Sin ellas, las 2 pruebas de imágenes externas no comprueban nada.
+84 pruebas correctas: 38 del motor, 33 de lectura visual, 8 de captura y detención y 5 del semáforo. Incluyen tus tres capturas, que no se guardan en el repositorio. Sin ellas, las 3 pruebas de imágenes externas no comprueban nada.
 
 | Prueba | Resultado |
 |---|---|
@@ -62,6 +62,21 @@ En el teléfono, la 0.3 alternaba entre «No se distinguen velas japonesas» y �
 | El semáforo podía tapar media vela y falsear su tamaño | Las velas tapadas no se usan; si son las últimas, pide apartarlo |
 
 Resultado en 18 simulaciones de 3 minutos (1.044 imágenes): ningún cambio de aviso después de confirmar, 6 imágenes en duda y un error máximo de 3,5 píxeles. En los primeros segundos de cada vela la lectura puede ir una vela por detrás. **Falta comprobarlo en el teléfono.**
+
+### Corrección 0.3.2: «imagen negra» y opciones digitales
+
+| Causa | Corrección |
+|---|---|
+| La captura conservaba la forma vertical al girar el teléfono: el gráfico llegaba en una franja, con el 80 % en negro. Es la causa más probable del aviso; no se reprodujo en el teléfono del usuario | La captura cambia de forma con el giro |
+| En Digital, la vela en curso queda bajo el anillo del precio | El punto o anillo del precio indica cuál es la vela en curso |
+| El icono rojo del reloj podía leerse como una vela | Nada a la derecha del punto del precio cuenta como vela |
+| El precio «STR» del panel podía confundirse con el actual | Se descarta lo que queda más allá del eje de precios |
+
+- **Giro, en emulador Android 14:** la captura pasó de 720×1560 a 1560×720 y volvió. Tras cada giro leyó las velas. En horizontal no leyó la temporalidad, con la letra muy pequeña del simulador.
+- **Captura real en Digital:** 65 velas, activo, cuenta, temporalidad, vencimiento y precio correctos, con los textos transcritos a mano.
+- **Gráfico en movimiento:** 32 simulaciones de 3 minutos (1.856 imágenes), ningún cambio de aviso tras confirmar, 6 imágenes en duda y un error máximo de 3,5 píxeles.
+
+**Falta comprobarlo en el teléfono.**
 
 ### Control en mercado aleatorio
 
@@ -116,7 +131,7 @@ El informe aprobado no detallaba estos puntos. Los concreté así y son valores 
 
 Hazla en la **cuenta de práctica**, como acordamos para las pruebas iniciales.
 
-1. Instala la 0.3.1 encima de la anterior.
+1. Instala la 0.3.2 encima de la anterior.
 2. Abre un gráfico de velas con más de 50 visibles y un vencimiento de 1 minuto o más.
 3. Déjalo quieto. Es normal ver NO OPERAR durante horas.
 4. Con cada motivo nuevo, comprueba si coincide con lo que ves en el gráfico.
