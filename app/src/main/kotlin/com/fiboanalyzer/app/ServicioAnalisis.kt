@@ -103,7 +103,9 @@ class ServicioAnalisis : Service() {
                 val t1 = System.nanoTime()
                 val propio = TextosPropios.hay(leidos)
                 val textos = TextosPropios.quitar(leidos) { x, y -> zona?.contains(x, y) == true }
-                val lectura = LectorGrafico.leer(f.imagen, textos, LocalTime.now().toSecondOfDay(), Tablero.usuario.value)
+                val lectura = LectorGrafico.leer(f.imagen, textos, LocalTime.now().toSecondOfDay(), Tablero.usuario.value,
+                    // Con captura de una sola app el semáforo no sale en la imagen y no tapa nada.
+                    zona?.takeIf { propio }?.let { com.fiboanalyzer.vision.Rect(it.left, it.top, it.right, it.bottom) })
                 val s = seguimiento.procesar(lectura)
                 val t2 = System.nanoTime()
                 val ahora = System.currentTimeMillis()
@@ -111,7 +113,7 @@ class ServicioAnalisis : Service() {
                 if (s.contextoCambio || s.serie.isEmpty()) decision = null
                 // Una vez por vela cerrada, no por imagen.
                 val c = s.lectura.contexto; val vence = s.lectura.vencimiento
-                if (s.lectura.valida && c != null && vence != null && (s.velaNueva || decision == null)) {
+                if (s.lectura.valida && !s.dudosa && c != null && vence != null && (s.velaNueva || decision == null)) {
                     val e = Entorno(c.temporalidadSeg, vence.segundos, vence.horaFija, s.lectura.precisionPrecio, Tablero.enNoticia(ahora))
                     decision = gestor.nuevaVela(motor.decidir(s.serie, e), "${c.activo} ${c.temporalidadSeg}", c.toString(), e, ahora, s.serie.last().cierre)
                     gestor.revisar(c.toString(), s.lectura.precioActual, ahora) // El precio pudo alejarse antes de poder leerlo.
@@ -119,7 +121,7 @@ class ServicioAnalisis : Service() {
                 if (!delante || !visible) continue // Se perdió mientras se analizaba: no se publica.
                 Tablero.estado.update {
                     val d = it.diagnostico
-                    it.copy(fase = if (s.lectura.valida) Fase.VIGILANDO else Fase.LEYENDO, motivo = "Leyendo el gráfico", lectura = s.lectura,
+                    it.copy(fase = if (s.dudosa) Fase.DUDA else if (s.lectura.valida) Fase.VIGILANDO else Fase.LEYENDO, motivo = "Leyendo el gráfico", lectura = s.lectura,
                         decision = decision, senal = gestor.vigente, ultimoFin = gestor.ultimoFin, velasAcumuladas = s.serie.size,
                         diagnostico = d.copy(imagenes = d.imagenes + 1, negras = d.negras + if (Rechazo.IMAGEN_NEGRA in lectura.rechazos) 1 else 0,
                             validas = d.validas + if (lectura.valida) 1 else 0, tamano = "${f.imagen.ancho}×${f.imagen.alto}",
@@ -127,7 +129,7 @@ class ServicioAnalisis : Service() {
                 }
                 // Solo códigos técnicos: nunca textos de la pantalla ni saldo.
                 if (BuildConfig.REGISTRO_TECNICO) Log.i(TAG, "lectura=${lectura.rechazos} cuenta=${lectura.cuenta} activo=${lectura.activo} temp=${lectura.temporalidad?.etiqueta} " +
-                    "vence=${lectura.vencimiento?.etiqueta} cerradas=${lectura.cerradas.size} serie=${s.serie.size} zona=${decision?.zona} bloqueos=${decision?.bloqueos} accion=${decision?.accion} puntos=${decision?.puntuacion?.total} vigente=${gestor.vigente?.accion} " +
+                    "duda=${s.dudosa} vence=${lectura.vencimiento?.etiqueta} cerradas=${lectura.cerradas.size} serie=${s.serie.size} zona=${decision?.zona} bloqueos=${decision?.bloqueos} accion=${decision?.accion} puntos=${decision?.puntuacion?.total} vigente=${gestor.vigente?.accion} " +
                     "completa=$propio texto=${(t1 - t0) / 1_000_000}ms vision=${(t2 - t1) / 1_000_000}ms")
             }
         }

@@ -9,7 +9,7 @@ import com.fiboanalyzer.vision.DatosUsuario
 import com.fiboanalyzer.vision.LecturaGrafico
 import kotlinx.coroutines.flow.MutableStateFlow
 
-enum class Fase(val texto: String) { DETENIDO("Detenido"), VERIFICANDO("Esperando a IQ Option"), LEYENDO("Leyendo el gráfico"), VIGILANDO("Gráfico confirmado") }
+enum class Fase(val texto: String) { DETENIDO("Detenido"), VERIFICANDO("Esperando a IQ Option"), LEYENDO("Leyendo el gráfico"), VIGILANDO("Gráfico confirmado"), DUDA("Volviendo a mirar el gráfico") }
 
 /** Datos técnicos de la prueba de compatibilidad (P0). No incluye textos ni imágenes. */
 data class Diagnostico(
@@ -65,6 +65,7 @@ object Dictamen {
             l?.vencimiento?.admitido == false -> "Vencimiento de ${l.vencimiento!!.etiqueta}: fuera de los acordados"
             Tablero.enNoticia() -> Bloqueo.NOTICIA.texto
             d == null -> e.motivo
+            e.fase == Fase.DUDA && e.senal != null -> e.fase.texto
             d.accion != Accion.NO_OPERAR -> (e.ultimoFin ?: Fin.TIEMPO).texto
             else -> d.bloqueos.first().let { b ->
                 b.texto + when (b) {

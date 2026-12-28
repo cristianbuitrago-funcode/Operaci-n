@@ -1,6 +1,6 @@
 # Fibo Analyzer: informe de las fases 6 y 7
 
-Versión de prueba 0.3. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
+Versión de prueba 0.3.1. La app ya emite **SUBIR, BAJAR o NO OPERAR**.
 
 > **Ninguna señal está validada.** Las pruebas demuestran que el programa aplica las reglas acordadas, **no que las reglas ganen dinero**. La puntuación mide calidad técnica, no probabilidad de ganar.
 
@@ -40,7 +40,7 @@ Se conservan la arquitectura, las funciones y la seguridad de las fases anterior
 
 ### Automáticas
 
-72 pruebas correctas: 38 del motor, 23 de lectura visual, 7 de detención y 4 del semáforo. Incluyen tus dos capturas, que no se guardan en el repositorio. Sin ellas, las 2 pruebas de imágenes externas no comprueban nada.
+80 pruebas correctas: 38 del motor, 30 de lectura visual, 7 de detención y 5 del semáforo. Incluyen tus dos capturas, que no se guardan en el repositorio. Sin ellas, las 2 pruebas de imágenes externas no comprueban nada.
 
 | Prueba | Resultado |
 |---|---|
@@ -48,6 +48,20 @@ Se conservan la arquitectura, las funciones y la seguridad de las fases anterior
 | 1.500 mercados generados: simetría y ninguna señal con bloqueo activo | Correcto |
 | Decisión desde la imagen frente a datos exactos | 785 de 788 iguales. 3 señales no emitidas, 0 inventadas y 0 opuestas |
 | Errores introducidos a propósito en el motor | 14: 13 detectados tras ampliar las pruebas. El restante (patrón que empieza antes del extremo del impulso) no tiene prueba propia |
+
+### Corrección 0.3.1: el aviso cambiaba sin parar
+
+En el teléfono, la 0.3 alternaba entre «No se distinguen velas japonesas» y «Confirmando la lectura». Se reprodujo con un gráfico animado que copia las medidas y colores de las capturas del usuario.
+
+| Causa | Corrección |
+|---|---|
+| La línea vertical de cierre de compra y la vela recién nacida parecían velas ilegibles | Se reconocen y ya no descartan la imagen |
+| Una sola imagen dudosa reiniciaba toda la confirmación | Se admiten dos seguidas. Mientras dura la duda no se muestra ninguna señal |
+| La línea de precio tapaba el borde de una vela o una vela plana | Se tolera hasta 6 píxeles en pocas velas y se vuelve a medir cuando la línea se aparta |
+| La barra PUT/CALL podía leerse como una vela | Se excluye |
+| El semáforo podía tapar media vela y falsear su tamaño | Las velas tapadas no se usan; si son las últimas, pide apartarlo |
+
+Resultado en 18 simulaciones de 3 minutos (1.044 imágenes): ningún cambio de aviso después de confirmar, 6 imágenes en duda y un error máximo de 3,5 píxeles. En los primeros segundos de cada vela la lectura puede ir una vela por detrás. **Falta comprobarlo en el teléfono.**
 
 ### Control en mercado aleatorio
 
@@ -102,7 +116,7 @@ El informe aprobado no detallaba estos puntos. Los concreté así y son valores 
 
 Hazla en la **cuenta de práctica**, como acordamos para las pruebas iniciales.
 
-1. Instala la 0.3 encima de la anterior.
+1. Instala la 0.3.1 encima de la anterior.
 2. Abre un gráfico de velas con más de 50 visibles y un vencimiento de 1 minuto o más.
 3. Déjalo quieto. Es normal ver NO OPERAR durante horas.
 4. Con cada motivo nuevo, comprueba si coincide con lo que ves en el gráfico.

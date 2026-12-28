@@ -36,7 +36,8 @@ data class DatosUsuario(val temporalidadSeg: Int? = null, val vencimientoSeg: In
 
 enum class Rechazo(val codigo: String, val texto: String) {
     IMAGEN_NEGRA("CAPTURA", "La imagen llega negra: IQ Option podría impedir la captura"),
-    SIN_VELAS("V03", "No se distinguen velas japonesas"),
+    SIN_VELAS("V03", "No veo bien las velas: aparta el semáforo o aleja el gráfico"),
+    SEMAFORO_ENCIMA("V03", "Aparta el semáforo: tapa las últimas velas"),
     SIN_ESCALA("V03", "No se pudo leer la escala de precios"),
     SIN_ACTIVO("V03", "Activo no identificado"),
     SIN_TEMPORALIDAD("V03", "Temporalidad no identificada: indícala en la app"),
@@ -44,7 +45,7 @@ enum class Rechazo(val codigo: String, val texto: String) {
     SIN_VENCIMIENTO("V04", "Vencimiento no identificado"),
     NO_ES_PRESENTE("V03", "La última vela no coincide con el precio actual"),
     POCA_PRECISION("V03", "Las velas se ven demasiado pequeñas"),
-    SIN_CONSENSO("V05", "Confirmando la lectura en varias imágenes"),
+    SIN_CONSENSO("V05", "Comprobando el gráfico: tarda unos segundos"),
 }
 
 /** Contexto de una señal: si cambia algo aquí, la señal queda anulada. La cuenta no figura: es informativa y no debe interrumpir. */

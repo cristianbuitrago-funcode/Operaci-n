@@ -9,7 +9,7 @@ object LectorGrafico {
     private const val ATR_MINIMO_PX = 8.0
     private const val CASI_NEGRA = 0.75
 
-    fun leer(img: Imagen, textos: List<Texto>, ahoraSeg: Int, usuario: DatosUsuario = DatosUsuario()): LecturaGrafico {
+    fun leer(img: Imagen, textos: List<Texto>, ahoraSeg: Int, usuario: DatosUsuario = DatosUsuario(), semaforo: Rect? = null): LecturaGrafico {
         val negra = img.parteNegra()
         if (negra == 1.0) return LecturaGrafico(listOf(Rechazo.IMAGEN_NEGRA))
         val rechazos = mutableListOf<Rechazo>()
@@ -20,7 +20,13 @@ object LectorGrafico {
             ?: null.also { rechazos += Rechazo.SIN_VENCIMIENTO }
         val base = LecturaGrafico(rechazos, cuenta, activo, LectorTextos.tipo(textos), vencimiento = vence, pagoPorcentaje = LectorTextos.pago(textos))
 
-        val velas = DetectorVelas.detectar(img)
+        val todas = DetectorVelas.detectar(img)
+        // Una vela medio tapada por el semáforo parecería entera: solo valen las que quedan a su derecha.
+        val tapada = if (todas == null || semaforo == null) -1 else todas.velas.indexOfLast { v ->
+            v.x + todas.anchoCuerpo / 2 >= semaforo.x0 - 3 && v.x - todas.anchoCuerpo / 2 <= semaforo.x1 + 3 && v.mechaInf >= semaforo.y0 - 6 && v.mechaSup <= semaforo.y1 + 6
+        }
+        val velas = todas?.copy(velas = todas.velas.drop(tapada + 1), huecoDescartado = todas.huecoDescartado || tapada >= 0)
+        if (velas != null && tapada >= 0 && velas.velas.size < 5) { rechazos += Rechazo.SEMAFORO_ENCIMA; return base }
         if (velas == null) {
             // Las barras del sistema y el semáforo se ven aunque la app esté protegida: nunca es negra del todo.
             if (activo == null && negra >= CASI_NEGRA) return LecturaGrafico(listOf(Rechazo.IMAGEN_NEGRA))
@@ -36,7 +42,9 @@ object LectorGrafico {
         val yCierre = when (enCurso.sube) { true -> enCurso.cuerpoSup; false -> enCurso.cuerpoInf; null -> enCurso.cuerpoSup }
         val y = escala.yActual
         // El brillo de la vela en curso ensancha su cuerpo, de ahí el margen.
-        if (y == null || abs(y - yCierre) > maxOf(6.0, velas.anchoCuerpo * 0.6)) rechazos += Rechazo.NO_ES_PRESENTE
+        val margen = maxOf(6.0, velas.anchoCuerpo * 0.6)
+        val lejos = y == null || if (velas.enCursoSinCuerpo) y < enCurso.mechaSup - margen || y > enCurso.mechaInf + margen else abs(y - yCierre) > margen
+        if (lejos) rechazos += Rechazo.NO_ES_PRESENTE
 
         val cerradas = velas.velas.dropLast(1).map { aVela(it, escala) }
         val rangoMedio = atr(cerradas, minOf(14, cerradas.size.coerceAtLeast(1))).lastOrNull()

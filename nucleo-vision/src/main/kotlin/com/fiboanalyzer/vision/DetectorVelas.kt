@@ -6,8 +6,10 @@ import kotlin.math.roundToInt
 /** Vela en píxeles. `y` crece hacia abajo. `sube` es null en una vela sin cuerpo (gris). */
 data class VelaPx(val x: Double, val sube: Boolean?, val mechaSup: Int, val cuerpoSup: Int, val cuerpoInf: Int, val mechaInf: Int)
 
-/** `velas`: tramo continuo más reciente, la última es la vela en curso. */
-data class LecturaVelas(val velas: List<VelaPx>, val paso: Double, val anchoCuerpo: Int, val huecoDescartado: Boolean)
+/** `velas`: tramo continuo más reciente, la última es la vela en curso.
+ * `enCursoSinCuerpo`: la vela en curso está ahí, pero la línea de precio tapa su cuerpo; de ella solo se conoce la mecha.
+ */
+data class LecturaVelas(val velas: List<VelaPx>, val paso: Double, val anchoCuerpo: Int, val huecoDescartado: Boolean, val enCursoSinCuerpo: Boolean = false)
 
 /**
  * Localiza velas por forma y repetición: cuerpos rectangulares, de igual ancho y a distancia constante.
@@ -27,7 +29,8 @@ object DetectorVelas {
 
     fun detectar(img: Imagen, zona: Rect = Rect(0, 0, img.ancho, img.alto)): LecturaVelas? {
         val completa = Mascara(img, zona)
-        val semillas = semillas(completa)
+        val barra = finBarraLateral(completa)
+        val semillas = semillas(completa).filter { it.x0 > barra + 1 }
         if (semillas.size < 5) return null
         val ancho = anchoDominante(semillas) ?: return null
         val tol = maxOf(1, ancho / 8)
@@ -57,7 +60,7 @@ object DetectorVelas {
                 }
             }
         }
-        var desde = kMin; while (aislada(desde - 1)) desde--
+        var desde = kMin; while (recta.y(desde - 1.0) - ancho / 2.0 > barra + 1 && aislada(desde - 1)) desde--
         // Por la derecha se mira más lejos: perder en silencio las últimas velas sería lo más peligroso.
         // Si aparece una tras un tramo ilegible, ese tramo cuenta como hueco.
         var hasta = kMax
@@ -72,8 +75,12 @@ object DetectorVelas {
         // Un hueco interior rompe la continuidad: solo se conserva lo posterior.
         val corte = salida.indexOfLast { it == null }
         val velas = salida.drop(corte + 1).filterNotNull()
-        if (velas.isEmpty() || restosALaDerecha(m, velas, recta.pendiente, ancho)) return null
-        return LecturaVelas(velas, recta.pendiente, ancho, corte >= 0)
+        if (velas.isEmpty()) return null
+        return when (val r = restosALaDerecha(m, velas, recta.pendiente, ancho)) {
+            Resto.Ilegible -> null
+            is Resto.EnCurso -> LecturaVelas(velas + r.vela, recta.pendiente, ancho, corte >= 0, true)
+            Resto.Nada -> LecturaVelas(velas, recta.pendiente, ancho, corte >= 0)
+        }
     }
 
     private class Mascara private constructor(val img: Imagen, val z: Rect, private val origen: Rect, private val datos: ByteArray) {
@@ -85,6 +92,10 @@ object DetectorVelas {
         operator fun get(x: Int, y: Int): Byte =
             if (x < z.x0 || x >= z.x1 || y < z.y0 || y >= z.y1) NADA else datos[(y - origen.y0) * origen.ancho + x - origen.x0]
     }
+
+    /** Última columna de la barra vertical PUT/CALL del borde izquierdo, que puede medir como una vela. -1 si no hay. */
+    private fun finBarraLateral(m: Mascara): Int =
+        (m.z.x0 until m.z.x0 + m.z.ancho / 10).lastOrNull { x -> (m.z.y0 until m.z.y1).count { m[x, it] != NADA } * 100 > m.z.alto * 18 } ?: -1
 
     /** Descarta cuerpos aparentes separados en vertical del resto, como letras dentro de un botón. */
     private fun mismaFranja(c: List<Semilla>, alto: Int): List<Semilla> {
@@ -198,8 +209,14 @@ object DetectorVelas {
         return VelaPx(c, clase == SUBE, sup, cuerpo.first, cuerpo.last, inf)
     }
 
+    private sealed interface Resto {
+        data object Nada : Resto
+        data object Ilegible : Resto
+        class EnCurso(val vela: VelaPx) : Resto
+    }
+
     /** Color de vela justo después de la última leída: hay velas que no se pudieron leer. Una línea vertical fina no cuenta. */
-    private fun restosALaDerecha(m: Mascara, velas: List<VelaPx>, paso: Double, ancho: Int): Boolean {
+    private fun restosALaDerecha(m: Mascara, velas: List<VelaPx>, paso: Double, ancho: Int): Resto {
         val u = velas.takeLast(5)
         val y0 = maxOf(m.z.y0, u.minOf { it.mechaSup } - 2 * ancho); val y1 = minOf(m.z.y1, u.maxOf { it.mechaInf } + 2 * ancho)
         val ini = (velas.last().x + ancho / 2.0 + 3).roundToInt(); val fin = minOf(m.z.x1, (velas.last().x + 3.5 * paso).roundToInt())
@@ -208,21 +225,31 @@ object DetectorVelas {
             while (y < y1 && racha <= CORTE) { racha = if (m[x, y] != NADA) racha + 1 else 0; y++ }
             racha > CORTE
         }
-        if (columnas >= maxOf(5, ancho / 3)) return true
+        if (columnas >= maxOf(5, ancho / 3)) return Resto.Ilegible
         // Vela gris confundida con la línea de precio: se delata por su mecha, un trazo vertical corto en su sitio.
-        return (1..2).any { k ->
+        for (k in 1..2) {
             val cx = (velas.last().x + k * paso).roundToInt()
-            if (cx + 4 >= m.z.x1) return@any false
+            if (cx + 4 >= m.z.x1) break
             fun luz(x: Int, y: Int) = m.img[x, y].let { rojo(it) + verde(it) + azul(it) }
             var racha = 0; var cortas = 0
+            fun trazo(y: Int) = (cx - 1..cx + 1).maxOf { luz(it, y) } - maxOf(luz(cx - 4, y), luz(cx + 4, y)) > 60
             for (y in y0..y1) {
                 // Fondo casi negro: es el recuadro de la cuenta atrás ("00:05"), no el gráfico.
                 val recuadro = y < y1 && minOf(luz(cx - 4, y), luz(cx + 4, y)) < 30
-                val trazo = y < y1 && !recuadro && (cx - 1..cx + 1).maxOf { luz(it, y) } - maxOf(luz(cx - 4, y), luz(cx + 4, y)) > 60
-                if (trazo) racha++ else { if (racha in CORTE..(y1 - y0) * 8 / 10) cortas++; racha = 0 }
+                if (y < y1 && !recuadro && trazo(y)) racha++ else { if (racha in CORTE..(y1 - y0) * 8 / 10) cortas++; racha = 0 }
             }
-            cortas in 1..2 // Muchos trazos iguales son una línea vertical discontinua (cierre de compra).
+            if (cortas !in 1..2) continue // Muchos trazos iguales son una línea vertical discontinua (cierre de compra).
+            // Mecha de color en el sitio siguiente y nada más allá: es la vela en curso, con el cuerpo bajo la línea de precio.
+            val color = (y0 until y1).filter { y -> (cx - 1..cx + 1).any { m[it, y] != NADA } }
+            if (k == 1 && color.size >= CORTE) {
+                return Resto.EnCurso(VelaPx(cx.toDouble(), null, color.first(), color.first(), color.last(), color.last()))
+            }
+            // La línea vertical de cierre de compra sigue mucho más allá de las velas; una mecha, no.
+            val fuera = (maxOf(0, y0 - 300) until y0) + (y1 until minOf(m.img.alto, y1 + 300))
+            if (color.isEmpty() && fuera.size >= 60 && fuera.count(::trazo) * 100 >= fuera.size * 30) continue
+            return Resto.Ilegible
         }
+        return Resto.Nada
     }
 
     /** ¿La fila `y` está unida al cuerpo, o solo separada por algo que tapa (hasta un ancho de vela)? */

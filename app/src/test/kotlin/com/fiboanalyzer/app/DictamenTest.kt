@@ -43,6 +43,10 @@ class DictamenTest {
         assertEquals("NO OPERAR", Dictamen.titulo(estado().copy(senal = null))); assertEquals("NO OPERAR", Dictamen.titulo(EstadoApp()))
     }
 
+    @Test fun `en duda oculta la senal sin decir que caduco`() {
+        assertEquals("NO OPERAR", Dictamen.titulo(estado(fase = Fase.DUDA))); assertEquals(Fase.DUDA.texto, Dictamen.motivo(estado(fase = Fase.DUDA)))
+    }
+
     @Test fun `la noticia marcada apaga la senal 30 minutos antes y despues`() {
         for ((min, titulo) in listOf(29 to "NO OPERAR", -29 to "NO OPERAR", 31 to "SUBIR (CALL)", -31 to "SUBIR (CALL)")) {
             Tablero.noticiaMs.value = System.currentTimeMillis() + min * 60_000L
