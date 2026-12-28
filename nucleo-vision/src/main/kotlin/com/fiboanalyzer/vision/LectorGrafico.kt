@@ -34,13 +34,15 @@ object LectorGrafico {
         }
 
         val temporalidad = temporalidad(textos, velas.paso, usuario, rechazos)
-        val escala = LectorTextos.escala(textos, velas)
+        val escala = LectorTextos.escala(textos, velas) { lineaBajo(img, it) }
         if (escala == null) { rechazos += Rechazo.SIN_ESCALA; return base.copy(temporalidad = temporalidad) }
 
         // La última vela visible debe ser la actual; si se desplazó el gráfico, no lo es.
         val enCurso = velas.velas.last()
         val yCierre = when (enCurso.sube) { true -> enCurso.cuerpoSup; false -> enCurso.cuerpoInf; null -> enCurso.cuerpoSup }
-        val y = escala.yActual
+        // Si el precio no se pudo leer (va en dos colores y puede partirse), el punto sobre la vela en curso marca su altura.
+        val punto = enCurso.takeIf { velas.enCursoSinCuerpo && it.cuerpoSup == it.cuerpoInf }?.let { it.cuerpoSup + 0.5 }
+        val y = escala.yActual ?: punto
         // El brillo de la vela en curso ensancha su cuerpo, de ahí el margen.
         val margen = maxOf(6.0, velas.anchoCuerpo * 0.6)
         val lejos = y == null || if (velas.enCursoSinCuerpo) y < enCurso.mechaSup - margen || y > enCurso.mechaInf + margen else abs(y - yCierre) > margen
@@ -50,7 +52,17 @@ object LectorGrafico {
         val rangoMedio = atr(cerradas, minOf(14, cerradas.size.coerceAtLeast(1))).lastOrNull()
         if (rangoMedio == null || rangoMedio / escala.porPixel < ATR_MINIMO_PX) rechazos += Rechazo.POCA_PRECISION
 
-        return base.copy(temporalidad = temporalidad, cerradas = cerradas, precisionPrecio = escala.porPixel * 1.5, precioActual = escala.precioActual)
+        return base.copy(temporalidad = temporalidad, cerradas = cerradas, precisionPrecio = escala.porPixel * 1.5, precioActual = escala.precioActual ?: y?.let(escala::precio))
+    }
+
+    /** En el móvil, cada número del eje va encima de su línea de cuadrícula. Devuelve la altura de esa línea, o null si no se ve. */
+    private fun lineaBajo(img: Imagen, r: Rect): Double? {
+        val xs = maxOf(0, r.x0 - 260) until r.x0 - 10
+        fun luz(x: Int, y: Int) = img[x, y].let { rojo(it) + verde(it) + azul(it) }
+        val filas = ((r.cy + r.alto * 0.2).toInt()..(r.cy + r.alto * 1.3).toInt()).filter { y ->
+            y >= 5 && y + 5 < img.alto && xs.count { luz(it, y) - maxOf(luz(it, y - 5), luz(it, y + 5)) > 40 } * 100 >= xs.count() * 40
+        }
+        return if (filas.isEmpty() || filas.last() - filas.first() > 4) null else (filas.first() + filas.last() + 1) / 2.0
     }
 
     private fun temporalidad(textos: List<Texto>, paso: Double, usuario: DatosUsuario, rechazos: MutableList<Rechazo>): Temporalidad? {

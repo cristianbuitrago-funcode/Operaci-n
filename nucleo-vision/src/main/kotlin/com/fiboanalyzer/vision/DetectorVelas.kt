@@ -48,11 +48,16 @@ object DetectorVelas {
         val recta = Recta.ajustar(ks, enRejilla.map { it.centro }) ?: return null
         val kMin = ks.min().toInt(); val kMax = ks.max().toInt()
 
+        // El punto del precio está siempre sobre la vela en curso: si se ve, él decide cuál es y nada a su derecha es una vela.
+        val puntero = (kMax + 8 downTo maxOf(kMin, kMax - 4)).firstNotNullOfOrNull { k ->
+            val x = recta.y(k.toDouble()); punteroPrecio(m, x.roundToInt())?.let { y -> k to VelaPx(x, null, y, y, y, y) }
+        }
+        val viva = puntero?.second
         val salida = mutableListOf<VelaPx?>()
         // Las velas de los bordes pueden no dar semilla (brillo o línea de precio): se busca mientras haya continuidad.
         fun aislada(k: Int): Boolean {
             val c = recta.y(k.toDouble()); val fuera = recta.pendiente / 2
-            if (medirGris(m, c, ancho, recta.pendiente, null) != null) return true
+            if (medirGris(m, c, ancho, recta.pendiente, null, viva) != null) return true
             return listOf(SUBE, BAJA).any { cl ->
                 val v = medir(m, c, ancho, cl)
                 v != null && listOf(c - fuera, c + fuera).none { x ->
@@ -63,18 +68,15 @@ object DetectorVelas {
         var desde = kMin; while (recta.y(desde - 1.0) - ancho / 2.0 > barra + 1 && aislada(desde - 1)) desde--
         // Por la derecha se mira más lejos: perder en silencio las últimas velas sería lo más peligroso.
         // Si aparece una tras un tramo ilegible, ese tramo cuenta como hueco.
-        var hasta = kMax
-        // El punto del precio está siempre sobre la vela en curso: si se ve, él decide cuál es y nada a su derecha es una vela.
-        val viva = (kMax + 3 downTo maxOf(kMin, kMax - 4)).firstNotNullOfOrNull { k ->
-            val x = recta.y(k.toDouble()); punteroPrecio(m, x.roundToInt())?.let { y -> hasta = k - 1; VelaPx(x, null, y, y, y, y) }
-        }
+        var hasta = puntero?.let { it.first - 1 } ?: kMax
         if (viva == null) while (true) hasta = (1..3).map { hasta + it }.firstOrNull { aislada(it) } ?: break
         for (k in desde..hasta) {
             val c = recta.y(k.toDouble())
             val propia = enRejilla.filter { abs(it.centro - c) <= tol + 1.0 }.maxByOrNull { it.y1 - it.y0 }
             salida += propia?.let { medir(m, c, ancho, it.c, (it.y0 + it.y1) / 2) }
                 ?: listOf(SUBE, BAJA).mapNotNull { medir(m, c, ancho, it) }.maxByOrNull { it.cuerpoInf - it.cuerpoSup }
-                ?: medirGris(m, c, ancho, recta.pendiente, salida.lastOrNull())
+                ?: medirGris(m, c, ancho, recta.pendiente, salida.lastOrNull(), viva)
+                ?: viva?.let { bajoLaLinea(m, c, ancho, it.cuerpoSup) }
         }
         // Un hueco interior rompe la continuidad: solo se conserva lo posterior.
         val corte = salida.indexOfLast { it == null }
@@ -260,15 +262,18 @@ object DetectorVelas {
         return Resto.Nada
     }
 
-    /** Fila donde nace, hacia la derecha, la línea continua que une la vela en curso con su precio. A la izquierda es discontinua o no existe. */
+    /** Fila del punto del precio: de él sale hacia la derecha la línea que une la vela en curso con su precio. */
     private fun punteroPrecio(m: Mascara, cx: Int): Int? {
-        if (cx - 28 < m.z.x0 || cx + 28 >= m.z.x1) return null
+        if (cx - 9 < m.z.x0 || cx + 24 >= m.z.x1) return null
         fun luz(x: Int, y: Int) = m.img[x, y].let { rojo(it) + verde(it) + azul(it) }
         fun trazo(x: Int, y: Int) = luz(x, y) - maxOf(luz(x, y - 5), luz(x, y + 5)) > 60
-        val filas = (m.z.y0 + 5 until m.z.y1 - 5).filter { y -> (cx + 9..cx + 28).count { trazo(it, y) } >= 14 && (cx - 28..cx - 9).count { trazo(it, y) } < 17 }
+        // Las líneas verticales de cierre pueden interrumpirla unos píxeles.
+        val filas = (m.z.y0 + 5 until m.z.y1 - 5).filter { y -> (cx + 9..cx + 24).count { trazo(it, y) } >= 5 }
         // La cuadrícula también es continua y las velas la cortan: hace falta ver además el punto o anillo del precio, más claro que la línea vertical de cierre.
         fun claro(x: Int, y: Int): Boolean { val p = m.img[x, y]; return luz(x, y) > 440 && maxOf(rojo(p), verde(p), azul(p)) - minOf(rojo(p), verde(p), azul(p)) < 60 }
-        return filas.filter { y -> (-4..4).sumOf { dy -> (-4..4).count { claro(cx + it, y + dy) } } >= 37 }
+        return filas.filter { y -> (-4..4).sumOf { dy -> (-4..4).count { claro(cx + it, y + dy) } } >= 37 &&
+            // Es pequeño: la etiqueta del precio y el icono del reloj forman manchas mucho mayores.
+            (maxOf(0, y - 14)..minOf(m.img.alto - 1, y + 14)).sumOf { yy -> (maxOf(0, cx - 14)..minOf(m.img.ancho - 1, cx + 14)).count { claro(it, yy) } } <= 260 }
             .let { f -> if (f.isEmpty() || f.last() - f.first() > 6) null else f[f.size / 2] }
     }
 
@@ -280,24 +285,43 @@ object DetectorVelas {
         return d <= 60 && (y - 3..y + 3).count { yy -> (cx - 8..cx + 8).any { m[it, yy] == clase } } >= 6
     }
 
+    /** Vela casi sin cuerpo tapada por la línea de precio `y`: se sabe por la mecha que asoma por encima o por debajo. */
+    private fun bajoLaLinea(m: Mascara, c: Double, ancho: Int, y: Int): VelaPx? {
+        val cx = c.roundToInt(); val lado = (ancho / 4).coerceAtLeast(2)
+        if (cx - ancho < m.z.x0 || cx + ancho >= m.z.x1) return null
+        fun luz(x: Int, yy: Int) = m.img[x, yy].let { rojo(it) + verde(it) + azul(it) }
+        fun mecha(yy: Int) = (cx - 1..cx + 1).maxOf { luz(it, yy) } - maxOf(luz(cx - lado - 1, yy), luz(cx + lado + 1, yy)) > 60
+        fun recorrer(dir: Int): Int {
+            var fin = y; var yy = y
+            while (yy + dir in m.z.y0 until m.z.y1 && abs(yy + dir - fin) <= (if (fin == y) CORTE + 1 else 1)) { yy += dir; if (abs(yy - y) >= 2 && mecha(yy)) fin = yy }
+            return fin
+        }
+        val sup = recorrer(-1); val inf = recorrer(1)
+        if (y - sup < 2 * CORTE && inf - y < 2 * CORTE || sup <= m.z.y0 || inf >= m.z.y1 - 1) return null
+        return VelaPx(c, null, sup, y, y, inf)
+    }
+
     /** Vela sin cuerpo: trazo gris del ancho de una vela que no continúa hacia los lados, como sí hace la rejilla. */
-    private fun medirGris(m: Mascara, c: Double, ancho: Int, paso: Double, anterior: VelaPx?): VelaPx? {
+    private fun medirGris(m: Mascara, c: Double, ancho: Int, paso: Double, anterior: VelaPx?, viva: VelaPx?): VelaPx? {
         val img = m.img
         val x0 = (c - ancho / 2.0 + 1).roundToInt(); val x1 = (c + ancho / 2.0 - 1).roundToInt()
         val fuera = ((paso - ancho) / 2).roundToInt().coerceAtLeast(2)
         if (x0 - fuera < m.z.x0 || x1 + fuera >= m.z.x1) return null
         fun luz(x: Int, y: Int) = rojo(img[x, y]) + verde(img[x, y]) + azul(img[x, y])
-        fun gris(x: Int, y: Int): Boolean { val p = img[x, y]; val a = maxOf(rojo(p), verde(p), azul(p)); return a - minOf(rojo(p), verde(p), azul(p)) < 40 && a > 85 }
+        // La línea de precio es casi blanca; una vela gris, no.
+        fun gris(x: Int, y: Int): Boolean { if (luz(x, y) > 560) return false; val p = img[x, y]; val a = maxOf(rojo(p), verde(p), azul(p)); return a - minOf(rojo(p), verde(p), azul(p)) < 55 && a > 85 } // En el móvil es azulado: 94,103,134.
         val filas = (m.z.y0 + 2 until m.z.y1 - 2).filter { y ->
             val lleno = (x0..x1).count { gris(it, y) } * 100 >= (x1 - x0 + 1) * 90
             val dentro = (x0..x1).sumOf { luz(it, y) } / (x1 - x0 + 1)
             lleno && dentro - luz(x0 - fuera, y) > 60 && dentro - luz(x1 + fuera, y) > 60
         }
-        if (filas.isEmpty() || filas.last() - filas.first() > 3) return null // Nada, o más de un candidato.
+        if (filas.isEmpty() || filas.last() - filas.first() > 4) return null // Nada, o más de un candidato.
         val y = filas[filas.size / 2]
         // Un guion de la línea de precio mide como una vela estrecha: lo delata que la fila se repite a los lados.
         val lejos = (6 * paso).roundToInt()
-        val vecinos = (maxOf(m.z.x0, x0 - lejos) until minOf(m.z.x1, x1 + lejos)).count { x -> (x < x0 - 1 || x > x1 + 1) && gris(x, y) }
+        // A la derecha de la vela en curso solo queda la línea gris que la une con su precio.
+        val tope = viva?.let { (it.x - paso / 2).toInt() } ?: m.z.x1
+        val vecinos = (maxOf(m.z.x0, x0 - lejos) until minOf(m.z.x1, x1 + lejos, tope)).count { x -> (x < x0 - 1 || x > x1 + 1) && gris(x, y) }
         if (vecinos > 2 * ancho) return null
         // Debe estar donde cerró la vela anterior, con margen amplio para saltos.
         if (anterior != null && abs(y - (anterior.cuerpoSup + anterior.cuerpoInf) / 2) > m.z.alto / 4) return null
@@ -307,8 +331,16 @@ object DetectorVelas {
         // La mecha tiene el mismo gris que el cuerpo; la rejilla vertical es más tenue.
         val propio = (x0..x1).sumOf { luz(it, y) } / (x1 - x0 + 1) - maxOf(luz(x0 - fuera, y), luz(x1 + fuera, y))
         fun mecha(yy: Int) = yy in m.z.y0 until m.z.y1 && contraste(cx - 1..cx + 1, yy) > maxOf(45, propio * 6 / 10)
-        var sup = y; while (mecha(sup - 1) || mecha(sup - 2)) sup--
-        var inf = y; while (mecha(inf + 1) || mecha(inf + 2)) inf++
+        // La línea de precio (2 px y su halo) puede cortar la mecha: se salta si continúa al otro lado.
+        fun recorrer(dir: Int): Int {
+            var fin = y; var yy = y
+            while (true) {
+                yy += dir
+                if (mecha(yy)) fin = yy
+                else if (abs(yy - fin) > if (viva != null && abs(yy - viva.cuerpoSup) <= CORTE) 2 * CORTE else 1) return fin
+            }
+        }
+        val sup = recorrer(-1); val inf = recorrer(1)
         if (sup <= m.z.y0 || inf >= m.z.y1 - 1) return null
         return VelaPx(c, null, sup, y, y, inf)
     }

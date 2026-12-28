@@ -71,7 +71,10 @@ class Seguimiento(private val consenso: Int = 3, private val maximo: Int = 300, 
         if (p != null && mismoFinal(p, l.cerradas, tol)) vecesPendiente++ else { pendiente = l.cerradas; vecesPendiente = 1 }
         if (vecesPendiente < 2) {
             // Si encaja con lo confirmado, solo falta esa vela y el gráfico sigue siendo válido.
-            return if (unida != null) EstadoGrafico(l, serie, false, cambio) else EstadoGrafico(l.copy(rechazos = listOf(Rechazo.SIN_CONSENSO)), serie, false, cambio)
+            if (unida != null) return EstadoGrafico(l, serie, false, cambio)
+            // No encaja: puede ser una sola imagen mal leída. Se queda en duda, sin señal, hasta ver la siguiente.
+            ultima?.let { return EstadoGrafico(it, serie, false, cambio, dudosa = true) }
+            return EstadoGrafico(l.copy(rechazos = listOf(Rechazo.SIN_CONSENSO)), serie, false, cambio)
         }
         pendiente = null
         serie = unida?.takeLast(maximo) ?: l.cerradas

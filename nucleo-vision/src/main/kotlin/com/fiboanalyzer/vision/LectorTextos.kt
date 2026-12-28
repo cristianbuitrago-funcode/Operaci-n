@@ -111,12 +111,13 @@ object LectorTextos {
      * Une tres clases de referencia: etiquetas del eje, "High/Low" (marcan el extremo de las velas) y precio actual.
      * Exige tres puntos alineados; así un número ajeno no puede fijar una escala falsa.
      */
-    fun escala(textos: List<Texto>, velas: LecturaVelas): Escala? {
+    fun escala(textos: List<Texto>, velas: LecturaVelas, lineaBajo: (Rect) -> Double? = { null }): Escala? {
         val derecha = velas.velas.last().x + velas.paso / 2
         val arriba = velas.velas.minOf { it.mechaSup }.toDouble()
         val abajo = velas.velas.maxOf { it.mechaInf } + 1.0
         class P(val y: Double, val v: Double, val eje: Boolean)
         val puntos = mutableListOf<P>()
+        val delEje = mutableListOf<Pair<Texto, Double>>()
         for (t in textos) {
             val p = plano(t.valor)
             if ('%' in p || '$' in p || ':' in p) continue
@@ -124,13 +125,21 @@ object LectorTextos {
             when {
                 Regex("""^(HIGH|MAX|ALTO|MAXIMO)\b""").containsMatchIn(p) -> puntos += P(arriba, v, false)
                 Regex("""^(LOW|MIN|BAJO|MINIMO)\b""").containsMatchIn(p) -> puntos += P(abajo, v, false)
-                t.caja.x0 > derecha -> puntos += P(t.caja.cy, v, true)
+                t.caja.x0 > derecha -> delEje += t to v
             }
         }
         // El panel de la derecha también tiene precios ("STR 85.881 095"): fuera lo que quede más allá de la columna del eje.
-        val columna = textos.filter { t -> t.caja.x0 > derecha && PRECIO.matches(t.valor.trim()) }.map { it.caja.x1 }
+        val columna = delEje.map { it.first.caja.x1 }
             .let { bordes -> bordes.firstOrNull { b -> bordes.count { abs(it - b) <= 6 } >= 3 } }
-        if (columna != null) puntos.removeAll { p -> p.eje && textos.any { it.caja.cy == p.y && it.caja.x0 > columna } }
+        if (columna != null) delEje.removeAll { it.first.caja.x0 > columna }
+        fun decimalesDe(v: Double) = v.toBigDecimal().stripTrailingZeros().scale()
+        // La etiqueta del precio actual, con más decimales, va centrada en su propia línea; las del eje, encima de la suya.
+        val masDecimales = delEje.maxOfOrNull { decimalesDe(it.second) }
+        val lineas = delEje.filter { decimalesDe(it.second) < masDecimales!! }.associate { it.first to lineaBajo(it.first.caja) }
+        // Solo cuenta si todos los números están a la misma distancia de su línea: una coincidencia suelta desplazaría la escala.
+        val distancias = lineas.map { (t, y) -> y?.minus(t.caja.cy) }.filterNotNull()
+        val fiables = distancias.size >= 2 && distancias.max() - distancias.min() <= 3
+        for ((t, v) in delEje) puntos += P((if (fiables && t in lineas) lineas[t] ?: (t.caja.cy + distancias.average()) else null) ?: t.caja.cy, v, true)
         val tol = maxOf(3.0, (textos.map { it.caja.alto }.filter { it > 0 }.minOrNull() ?: 12) * 0.25)
         var mejor: List<P> = emptyList()
         for (a in puntos) for (b in puntos) {

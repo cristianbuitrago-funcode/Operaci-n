@@ -48,7 +48,7 @@ class EscenaMovil(val velas: List<Vela>, val paso: Double, val segundo: Int, pri
             for (y in -26..26) for (x in -26..26) if (hypot(x.toDouble(), y.toDouble()) < 26) { mezcla(1654 + x, 943 + y, Escena.rgb(225, 232, 250), 1.0) }
         }
         velas.forEachIndexed { i, v ->
-            val c = if (v.cierre >= v.apertura) (if (digital) VERDE2 else VERDE) else if (digital) ROJO2 else ROJO; val cx = x(i)
+            val c = if (v.cierre == v.apertura) GRIS_VELA else if (v.cierre >= v.apertura) (if (digital) VERDE2 else VERDE) else if (digital) ROJO2 else ROJO; val cx = x(i)
             if (cx + cuerpo > 128) {
                 rect(maxOf(128.0, cx - 1.2), y(v.maximo), cx + 1.2, y(v.minimo), c)
                 val a = y(maxOf(v.apertura, v.cierre)); rect(maxOf(128.0, cx - cuerpo / 2), a, cx + cuerpo / 2, maxOf(a + 2, y(minOf(v.apertura, v.cierre))), c)
@@ -91,14 +91,15 @@ class EscenaMovil(val velas: List<Vela>, val paso: Double, val segundo: Int, pri
         const val ANCHO = 2392; const val ALTO = 1080
         private val GRIS = Escena.rgb(45, 51, 68); private val BLANCO = Escena.rgb(252, 255, 255)
         private val VERDE = Escena.rgb(3, 182, 56); private val ROJO = Escena.rgb(215, 74, 56)
-        private val VERDE2 = Escena.rgb(49, 164, 109); private val ROJO2 = Escena.rgb(229, 73, 77)
+        private val GRIS_VELA = Escena.rgb(94, 103, 134); private val VERDE2 = Escena.rgb(49, 164, 109); private val ROJO2 = Escena.rgb(229, 73, 77)
 
         /** Velas cerradas y, para la última, su recorrido segundo a segundo. */
         fun sesion(n: Int, semilla: Int): Pair<List<Vela>, List<Vela>> {
             val r = java.util.Random(semilla.toLong()); var p = 147.3
             fun vela(): List<Vela> { val a = p; var alto = a; var bajo = a
                 return List(60) { p += r.nextGaussian() * 0.012; alto = maxOf(alto, p); bajo = minOf(bajo, p); Vela(a, alto, bajo, p) } }
-            return List(n) { vela().last() } to vela()
+            // Una de cada quince cierra justo donde abrió: IQ Option la pinta de gris y sin cuerpo.
+            return List(n) { i -> vela().last().let { if (i % 15 == 7) { p = it.apertura; it.copy(cierre = it.apertura) } else it } } to vela()
         }
     }
 }

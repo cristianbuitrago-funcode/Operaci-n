@@ -52,6 +52,26 @@ class ImagenesRealesTest {
         org.junit.Assert.assertEquals(85.612265, l.cerradas.minOf { it.minimo }, 0.003)
     }
 
+    @Test fun `velas grises y solo dos numeros en el eje`() {
+        fun t(v: String, cx: Int, cy: Int, an: Int, al: Int = 20) = Texto(v, Rect(((cx - an / 2) * 1.196).toInt(), ((cy - al / 2) * 1.196).toInt(), ((cx + an / 2) * 1.196).toInt(), ((cy + al / 2) * 1.196).toInt()))
+        val f = File(System.getenv("FIBO_IMAGENES") ?: return, "jpy.png"); assumeTrue(f.exists())
+        val b = ImageIO.read(f); val img = Imagen(b.width, b.height, b.getRGB(0, 0, b.width, b.height, null, 0, b.width))
+        val textos = listOf(t("USD/JPY", 326, 41, 106, 28), t("Blitz", 293, 70, 39), t("CUENTA DE PRÁCTICA", 1533, 74, 190), t("\$115.37", 1583, 43, 92, 26), t("53%", 138, 141, 38), t("46%", 138, 831, 38),
+        t("VENCIM.", 1798, 155, 84), t("1 min", 1931, 155, 63, 24), t("INVERS.", 1795, 232, 78), t("\$1", 1948, 232, 28), t("BENEFICIO", 1804, 370, 97), t("\$1.87", 1794, 406, 76, 26), t("87%", 1921, 390, 86, 40),
+        t("162.7", 1691, 222, 48), t("162.5", 1691, 766, 48), t("Máx. 162.6580", 503, 328, 130), t("Mín. 162.5155", 859, 758, 126), t("162.5985", 1669, 510, 90, 24), t("00:11", 1436, 512, 48),
+        t("09:30", 201, 829, 48), t("10:00", 525, 829, 48), t("10:30", 849, 829, 48), t("11:00", 1172, 829, 48), t("11:31", 1496, 829, 48), t("1m", 505, 876, 30), t("1M", 616, 876, 26), t("1D", 786, 876, 24), t("2H", 956, 876, 24), t("1H", 1126, 876, 24), t("30m", 1296, 876, 38), t("15m", 1466, 876, 38), t("5m", 1636, 876, 28), t("28 Dec 11:19:48", 1860, 876, 157), t("CALL", 1876, 546, 100, 34), t("PUT", 1876, 736, 76, 34))
+        // Precio partido en dos por sus dos colores: se deduce del punto.
+        val partido = LectorGrafico.leer(img, textos.filterNot { it.valor == "162.5985" } + t("162.59", 1655, 510, 62, 24) + t("85", 1702, 510, 26, 24), 40_788, semaforo = Rect(982, 25, 1571, 338))
+        org.junit.Assert.assertTrue("${partido.rechazos}", partido.valida); org.junit.Assert.assertEquals(162.5985, partido.precioActual!!, 0.001)
+        // Con y sin los rótulos de máximo y mínimo: bastan las dos líneas de la cuadrícula y el precio.
+        for (l in listOf(textos, textos.filterNot { it.valor.startsWith("M") }).map { LectorGrafico.leer(img, it, 40_788, semaforo = Rect(982, 25, 1571, 338)) }) {
+            org.junit.Assert.assertTrue("${l.rechazos}", l.valida)
+            org.junit.Assert.assertEquals(listOf(Activo("USD/JPY", false), TipoOpcion.BLITZ, 60, 60, 115), listOf(l.activo, l.tipo, l.temporalidad!!.segundos, l.vencimiento!!.segundos, l.cerradas.size))
+            org.junit.Assert.assertEquals(162.6580, l.cerradas.maxOf { it.maximo }, 0.001); org.junit.Assert.assertEquals(162.5155, l.cerradas.minOf { it.minimo }, 0.001)
+            org.junit.Assert.assertEquals("velas sin cuerpo", 3, l.cerradas.count { it.apertura == it.cierre })
+        }
+    }
+
     @Test fun `dibujar lectura sobre imagenes reales`() {
         val dir = System.getenv("FIBO_IMAGENES")?.let(::File)
         assumeTrue("Sin FIBO_IMAGENES", dir?.isDirectory == true)

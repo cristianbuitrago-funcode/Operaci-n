@@ -2,7 +2,7 @@
 
 Asistente **visual** de análisis para IQ Option en Android. Observa el gráfico cuando tú lo autorizas y calcula Fibonacci. No opera, no toca la pantalla y no tiene permiso de internet.
 
-> Versión de prueba 0.3.2 (fases 4 a 7). Emite SUBIR, BAJAR o NO OPERAR, **sin validar**: ninguna estadística demuestra todavía que gane.
+> Versión de prueba 0.3.3 (fases 4 a 7). Emite SUBIR, BAJAR o NO OPERAR, **sin validar**: ninguna estadística demuestra todavía que gane.
 
 ## Módulos
 
