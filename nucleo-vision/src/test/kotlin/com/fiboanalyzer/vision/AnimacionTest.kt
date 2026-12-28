@@ -11,13 +11,13 @@ class AnimacionTest {
     private fun errores(reales: List<Vela>, leidas: List<Vela>, atraso: Int, px: Double) =
         reales.dropLast(atraso).takeLast(leidas.size).let { r -> if (r.size < leidas.size) listOf(999.0) else r.zip(leidas) { a, b -> peor(a, b, px) } }
 
-    private fun recorrer(paso: Double, semillas: IntRange, minutos: Int, cadaSeg: Int) {
+    private fun recorrer(paso: Double, semillas: IntRange, minutos: Int, cadaSeg: Int, digital: Boolean = false) {
         for (n in semillas) {
             var (cerradas, viva) = EscenaMovil.sesion(minOf(70, (1500 / paso).toInt()), n)
             val s = Seguimiento(); var confirmado = false; var caidas = 0; var dudas = 0; var atrasos = 0; var velasMal = 0; var velas = 0; var peor = 0.0; var total = 0
             for (minuto in 0 until minutos) {
                 for (seg in (if (minuto == 0) 6 else 0) until 60 step cadaSeg) {
-                    val e = EscenaMovil(cerradas + viva[seg], paso, seg, horaVela = 18 * 3600 + 11 * 60 + minuto * 60)
+                    val e = EscenaMovil(cerradas + viva[seg], paso, seg, digital, horaVela = 18 * 3600 + 11 * 60 + minuto * 60)
                     val r = s.procesar(LectorGrafico.leer(e.imagen, e.textos(), 18 * 3600)); total++
                     if (r.dudosa) dudas++ else if (r.lectura.valida) confirmado = true else if (confirmado) caidas++
                     if (!r.lectura.valida) continue
@@ -30,7 +30,7 @@ class AnimacionTest {
                 cerradas = cerradas + viva.last()
                 viva = EscenaMovil.sesion(0, n * 100 + minuto).second.map { v -> val d = cerradas.last().cierre - 147.3; Vela(v.apertura + d, v.maximo + d, v.minimo + d, v.cierre + d) }
             }
-            println("MOVIL paso=$paso semilla=$n: $total imágenes, caídas tras confirmar=$caidas, dudas=$dudas, atrasos=$atrasos, velas=$velas, >3px=$velasMal, peor=${"%.1f".format(peor)}px")
+            println("MOVIL digital=$digital paso=$paso semilla=$n: $total imágenes, caídas tras confirmar=$caidas, dudas=$dudas, atrasos=$atrasos, velas=$velas, >3px=$velasMal, peor=${"%.1f".format(peor)}px")
             assertTrue("nunca confirmó", confirmado)
             assertEquals("$paso/$n: el aviso no debe volver a cambiar", 0, caidas); assertTrue("$paso/$n: $dudas dudas de $total", dudas * 10 <= total)
             assertTrue("$paso/$n: peor $peor px", peor < 8); assertTrue("$velasMal de $velas", velasMal * 50 <= velas)
@@ -40,6 +40,9 @@ class AnimacionTest {
     @Test fun `tres minutos con velas anchas`() = recorrer(51.6, 1..4, 3, 3)
     @Test fun `tres minutos con velas medianas`() { recorrer(33.0, 1..4, 3, 3); recorrer(24.0, 1..4, 3, 3) }
     @Test fun `tres minutos con velas estrechas`() { recorrer(17.0, 1..3, 3, 3); recorrer(13.0, 1..3, 3, 3) }
+
+    @Test fun `tres minutos en opciones digitales`() { for (p in listOf(33.0, 22.2)) recorrer(p, 1..4, 3, 3, true) }
+    @Test fun `tres minutos en opciones digitales, velas estrechas`() { for (p in listOf(17.0, 13.0)) recorrer(p, 1..3, 3, 3, true) }
 
     @Test fun `la barra PUT CALL no se lee como vela`() {
         // Con este ancho de vela, la barra lateral mide lo mismo que un cuerpo.

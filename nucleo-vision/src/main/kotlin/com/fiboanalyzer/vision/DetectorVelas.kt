@@ -64,7 +64,11 @@ object DetectorVelas {
         // Por la derecha se mira más lejos: perder en silencio las últimas velas sería lo más peligroso.
         // Si aparece una tras un tramo ilegible, ese tramo cuenta como hueco.
         var hasta = kMax
-        while (true) hasta = (1..3).map { hasta + it }.firstOrNull { aislada(it) } ?: break
+        // El punto del precio está siempre sobre la vela en curso: si se ve, él decide cuál es y nada a su derecha es una vela.
+        val viva = (kMax + 3 downTo maxOf(kMin, kMax - 4)).firstNotNullOfOrNull { k ->
+            val x = recta.y(k.toDouble()); punteroPrecio(m, x.roundToInt())?.let { y -> hasta = k - 1; VelaPx(x, null, y, y, y, y) }
+        }
+        if (viva == null) while (true) hasta = (1..3).map { hasta + it }.firstOrNull { aislada(it) } ?: break
         for (k in desde..hasta) {
             val c = recta.y(k.toDouble())
             val propia = enRejilla.filter { abs(it.centro - c) <= tol + 1.0 }.maxByOrNull { it.y1 - it.y0 }
@@ -76,6 +80,7 @@ object DetectorVelas {
         val corte = salida.indexOfLast { it == null }
         val velas = salida.drop(corte + 1).filterNotNull()
         if (velas.isEmpty()) return null
+        if (viva != null) return LecturaVelas(velas + viva, recta.pendiente, ancho, corte >= 0, true)
         return when (val r = restosALaDerecha(m, velas, recta.pendiente, ancho)) {
             Resto.Ilegible -> null
             is Resto.EnCurso -> LecturaVelas(velas + r.vela, recta.pendiente, ancho, corte >= 0, true)
@@ -239,17 +244,32 @@ object DetectorVelas {
                 if (y < y1 && !recuadro && trazo(y)) racha++ else { if (racha in CORTE..(y1 - y0) * 8 / 10) cortas++; racha = 0 }
             }
             if (cortas !in 1..2) continue // Muchos trazos iguales son una línea vertical discontinua (cierre de compra).
+            // La línea vertical de cierre de compra (gris o roja) sigue mucho más allá de las velas; una mecha, no.
+            val fuera = (maxOf(0, y0 - 300) until y0) + (y1 until minOf(m.img.alto, y1 + 300))
+            if (fuera.size >= 60 && fuera.count(::trazo) * 100 >= fuera.size * 30) {
+                if ((y0 until y1).none { y -> (cx - ancho / 2..cx + ancho / 2).count { m[it, y] != NADA } > 4 }) continue
+                return Resto.Ilegible
+            }
             // Mecha de color en el sitio siguiente y nada más allá: es la vela en curso, con el cuerpo bajo la línea de precio.
             val color = (y0 until y1).filter { y -> (cx - 1..cx + 1).any { m[it, y] != NADA } }
             if (k == 1 && color.size >= CORTE) {
                 return Resto.EnCurso(VelaPx(cx.toDouble(), null, color.first(), color.first(), color.last(), color.last()))
             }
-            // La línea vertical de cierre de compra sigue mucho más allá de las velas; una mecha, no.
-            val fuera = (maxOf(0, y0 - 300) until y0) + (y1 until minOf(m.img.alto, y1 + 300))
-            if (color.isEmpty() && fuera.size >= 60 && fuera.count(::trazo) * 100 >= fuera.size * 30) continue
             return Resto.Ilegible
         }
         return Resto.Nada
+    }
+
+    /** Fila donde nace, hacia la derecha, la línea continua que une la vela en curso con su precio. A la izquierda es discontinua o no existe. */
+    private fun punteroPrecio(m: Mascara, cx: Int): Int? {
+        if (cx - 28 < m.z.x0 || cx + 28 >= m.z.x1) return null
+        fun luz(x: Int, y: Int) = m.img[x, y].let { rojo(it) + verde(it) + azul(it) }
+        fun trazo(x: Int, y: Int) = luz(x, y) - maxOf(luz(x, y - 5), luz(x, y + 5)) > 60
+        val filas = (m.z.y0 + 5 until m.z.y1 - 5).filter { y -> (cx + 9..cx + 28).count { trazo(it, y) } >= 14 && (cx - 28..cx - 9).count { trazo(it, y) } < 17 }
+        // La cuadrícula también es continua y las velas la cortan: hace falta ver además el punto o anillo del precio, más claro que la línea vertical de cierre.
+        fun claro(x: Int, y: Int): Boolean { val p = m.img[x, y]; return luz(x, y) > 440 && maxOf(rojo(p), verde(p), azul(p)) - minOf(rojo(p), verde(p), azul(p)) < 60 }
+        return filas.filter { y -> (-4..4).sumOf { dy -> (-4..4).count { claro(cx + it, y + dy) } } >= 37 }
+            .let { f -> if (f.isEmpty() || f.last() - f.first() > 6) null else f[f.size / 2] }
     }
 
     /** ¿La fila `y` está unida al cuerpo, o solo separada por algo que tapa (hasta un ancho de vela)? */

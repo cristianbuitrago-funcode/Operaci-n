@@ -35,7 +35,7 @@ data class Activo(val nombre: String, val otc: Boolean) {
 data class DatosUsuario(val temporalidadSeg: Int? = null, val vencimientoSeg: Int? = null)
 
 enum class Rechazo(val codigo: String, val texto: String) {
-    IMAGEN_NEGRA("CAPTURA", "La imagen llega negra: IQ Option podría impedir la captura"),
+    IMAGEN_NEGRA("CAPTURA", "No me llega la imagen: pulsa × y vuelve a iniciar"),
     SIN_VELAS("V03", "No veo bien las velas: aparta el semáforo o aleja el gráfico"),
     SEMAFORO_ENCIMA("V03", "Aparta el semáforo: tapa las últimas velas"),
     SIN_ESCALA("V03", "No se pudo leer la escala de precios"),

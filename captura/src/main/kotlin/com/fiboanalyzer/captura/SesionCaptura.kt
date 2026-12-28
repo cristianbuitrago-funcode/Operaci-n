@@ -9,6 +9,7 @@ import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
 import android.view.WindowManager
 import com.fiboanalyzer.vision.Imagen
 
@@ -31,10 +32,13 @@ class SesionCaptura(
     private var lector: ImageReader
     private var pantalla: VirtualDisplay? = null
     private var cerrada = false
+    private val monitor = contexto.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+    /** Giro del teléfono para el que vale el tamaño actual. */
+    @Volatile private var giroMedido = monitor.rotation
 
     private val aviso = object : MediaProjection.Callback() {
         override fun onStop() { cerrar(); alTerminar() }
-        override fun onCapturedContentResize(width: Int, height: Int) = redimensionar(width, height)
+        override fun onCapturedContentResize(width: Int, height: Int) { giroMedido = monitor.rotation; redimensionar(width, height) }
         override fun onCapturedContentVisibilityChanged(isVisible: Boolean) = alCambiarVisibilidad(isVisible)
     }
 
@@ -60,6 +64,13 @@ class SesionCaptura(
     /** Última imagen, o null si la pantalla no cambió desde la anterior. */
     fun tomar(): Fotograma? = synchronized(candado) {
         if (cerrada) return null
+        // Android no siempre avisa del giro. Sin esto, el gráfico horizontal llega diminuto en una franja, con el resto en negro.
+        val giro = monitor.rotation
+        if (giro != giroMedido) {
+            val (w, h) = trasGiro(lector.width, lector.height, giroMedido, giro)
+            giroMedido = giro
+            redimensionar(w, h)
+        }
         val im = lector.acquireLatestImage() ?: return null
         im.use {
             val plano = it.planes[0]
@@ -82,3 +93,6 @@ class SesionCaptura(
         proyeccion.stop()
     }
 }
+
+/** Tamaño de la pantalla al pasar de un giro a otro (0 a 3, en cuartos de vuelta). */
+internal fun trasGiro(w: Int, h: Int, antes: Int, ahora: Int) = if ((antes - ahora) % 2 == 0) w to h else h to w

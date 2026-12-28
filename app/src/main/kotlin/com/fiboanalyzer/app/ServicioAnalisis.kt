@@ -129,7 +129,7 @@ class ServicioAnalisis : Service() {
                 }
                 // Solo códigos técnicos: nunca textos de la pantalla ni saldo.
                 if (BuildConfig.REGISTRO_TECNICO) Log.i(TAG, "lectura=${lectura.rechazos} cuenta=${lectura.cuenta} activo=${lectura.activo} temp=${lectura.temporalidad?.etiqueta} " +
-                    "duda=${s.dudosa} vence=${lectura.vencimiento?.etiqueta} cerradas=${lectura.cerradas.size} serie=${s.serie.size} zona=${decision?.zona} bloqueos=${decision?.bloqueos} accion=${decision?.accion} puntos=${decision?.puntuacion?.total} vigente=${gestor.vigente?.accion} " +
+                    "imagen=${f.imagen.ancho}x${f.imagen.alto} duda=${s.dudosa} vence=${lectura.vencimiento?.etiqueta} cerradas=${lectura.cerradas.size} serie=${s.serie.size} zona=${decision?.zona} bloqueos=${decision?.bloqueos} accion=${decision?.accion} puntos=${decision?.puntuacion?.total} vigente=${gestor.vigente?.accion} " +
                     "completa=$propio texto=${(t1 - t0) / 1_000_000}ms vision=${(t2 - t1) / 1_000_000}ms")
             }
         }

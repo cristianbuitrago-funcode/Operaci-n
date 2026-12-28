@@ -127,6 +127,10 @@ object LectorTextos {
                 t.caja.x0 > derecha -> puntos += P(t.caja.cy, v, true)
             }
         }
+        // El panel de la derecha también tiene precios ("STR 85.881 095"): fuera lo que quede más allá de la columna del eje.
+        val columna = textos.filter { t -> t.caja.x0 > derecha && PRECIO.matches(t.valor.trim()) }.map { it.caja.x1 }
+            .let { bordes -> bordes.firstOrNull { b -> bordes.count { abs(it - b) <= 6 } >= 3 } }
+        if (columna != null) puntos.removeAll { p -> p.eje && textos.any { it.caja.cy == p.y && it.caja.x0 > columna } }
         val tol = maxOf(3.0, (textos.map { it.caja.alto }.filter { it > 0 }.minOrNull() ?: 12) * 0.25)
         var mejor: List<P> = emptyList()
         for (a in puntos) for (b in puntos) {
